@@ -408,6 +408,30 @@
     /(?:ينتهي|ينتهى|تنتهي|ends?\s+in|ending\s+in)[^\d\n]{0,20}(\d{1,3})\s*(ساعات|ساعة|hours?|hrs?|أيام|ايام|يوم|days?|دقائق|دقيقة|minutes?|mins?)/i,
   ];
 
+  const UNIT_MS = [
+    [/^(?:أيام|ايام|يوم|days?)$/i, 86400e3],
+    [/^(?:ساعات|ساعة|hours?|hrs?)$/i, 3600e3],
+    [/^(?:دقائق|دقيقة|minutes?|mins?)$/i, 60e3],
+    [/^(?:ثواني|ثوان|ثانية|seconds?|secs?)$/i, 1e3],
+  ];
+  /** عداد مكتوب بوحدات (رقم + يوم/ساعة/دقيقة) بعد كلمة "ينتهي"، حتى لو كل رقم في سطر. */
+  function unitCountdown(txt) {
+    const k = txt.search(/ينتهي|ينتهى|تنتهي|ends?\s+in|ending\s+in/i);
+    if (k < 0) return null;
+    const seg = txt.slice(k, k + 160);
+    const re = /(\d{1,3})\s*(أيام|ايام|يوم|days?|ساعات|ساعة|hours?|hrs?|دقائق|دقيقة|minutes?|mins?|ثواني|ثوان|ثانية|seconds?|secs?)/gi;
+    let ms = 0;
+    let n = 0;
+    for (const m of seg.matchAll(re)) {
+      const u = UNIT_MS.find(([r]) => r.test(m[2]));
+      if (u) {
+        ms += +m[1] * u[1];
+        n++;
+      }
+    }
+    return n >= 2 ? ms : null;
+  }
+
   /** يرجّع وقت انتهاء العرض (ms) إذا الصفحة فيها عداد واضح، وإلا null. */
   function dealEndsAt(doc, now = Date.now()) {
     const body = doc.body;
@@ -417,6 +441,8 @@
     let m = txt.match(DEAL_END_RE[0]);
     if (m) {
       ms = ((+(m[1] || 0) * 24 + +m[2]) * 60 + +m[3]) * 60000 + (m[4] ? +m[4] * 1000 : 0);
+    } else if ((ms = unitCountdown(txt))) {
+      /* "ينتهي خلال 1 أيام : 5 ساعات : 11 دقيقة : 30 ثانية" (إكسترا) */
     } else if ((m = txt.match(DEAL_END_RE[1]))) {
       const n = +m[1];
       const u = m[2].toLowerCase();

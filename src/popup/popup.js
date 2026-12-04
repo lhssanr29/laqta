@@ -27,7 +27,11 @@ async function renderCurrent() {
     box.innerHTML = `<div class="card" style="--v:${v.color}">
       <div class="v">${v.emoji} ${esc(v.text)}</div>
       <p>${esc(main ? main.text : '')}</p>
-      <p class="muted" dir="auto">${esc(r.product.storeName)} · ${L.formatMoney(r.product.price, r.product.currency)}</p></div>`;
+      <p class="muted" dir="auto">${esc(r.product.storeName)} · ${L.formatMoney(r.product.price, r.product.currency)}</p>
+      <div id="watchbox"></div></div>`;
+    // نقرأ حالة المراقبة من التخزين (نسخة التبويب ممكن تكون قديمة)
+    const live = ((await send('items:list')) || []).find((x) => x.key === r.product.key);
+    renderWatch(r.product.key, Boolean(live ? live.watch : r.item && r.item.watch));
     return;
   }
   // صفحة في موقع ما فعّلناه: نعرض زر "شغّل لقطة هنا"
@@ -54,6 +58,35 @@ async function renderCurrent() {
   box.innerHTML = '';
 }
 
+/** زر "بلغني إذا نزل" للمنتج المفتوح */
+function renderWatch(key, on) {
+  const box = $('#watchbox');
+  if (!box) return;
+  box.innerHTML = on
+    ? `<p class="watching">🔔 نراقب سعره، وبنبلغك إذا نزل. <a href="#" id="unwatch">إلغاء</a></p>`
+    : `<button class="btn wide" id="watch">🔔 بلغني إذا نزل سعره</button>`;
+  const w = $('#watch');
+  if (w)
+    w.onclick = async () => {
+      // نطلب إذن التنبيهات هنا مع الضغطة (Chrome يطلب ضغطة من المستخدم)
+      let ok = await chrome.permissions.contains({ permissions: ['notifications'] }).catch(() => false);
+      if (!ok) ok = await chrome.permissions.request({ permissions: ['notifications'] }).catch(() => false);
+      if (ok && !settings.notifyEnabled) await saveSettings({ notifyEnabled: true });
+      await send('watch:set', { key, target: null });
+      renderWatch(key, true);
+      if (!ok) box.insertAdjacentHTML('beforeend', '<p class="muted small">ما سمحت بالتنبيهات، فبنعلّمك هنا في القائمة بس.</p>');
+      renderItems();
+    };
+  const u = $('#unwatch');
+  if (u)
+    u.onclick = async (e) => {
+      e.preventDefault();
+      await send('watch:remove', { key });
+      renderWatch(key, false);
+      renderItems();
+    };
+}
+
 /* ---------------- منتجاتي ---------------- */
 async function renderItems() {
   const items = (await send('items:list')) || [];
@@ -68,10 +101,11 @@ async function renderItems() {
       const prices = it.points.map((p) => p.p);
       const cur = prices[prices.length - 1];
       const low = prices.length > 1 && cur <= Math.min(...prices);
+      const store = (L.STORES[it.store] && L.STORES[it.store].name) || it.storeName || it.store || '';
       return `<div class="item">
         ${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
         <div class="t"><a href="#" data-open="${esc(it.key)}" title="${esc(it.title)}" dir="auto">${it.watch ? '🔔 ' : ''}${it.remind && it.remind.at > Date.now() ? '⏰ ' : ''}${esc(it.title)}</a>
-          ${low ? '<span class="low">أرخص سعر شفناه 👌</span>' : `<span class="muted">${it.points.length} قراءة</span>`}</div>
+          <span class="store">${esc(store)}</span> · ${low ? '<span class="low">أرخص سعر شفناه 👌</span>' : `<span class="muted">${it.points.length} قراءة</span>`}</div>
         <div class="p">${L.formatMoney(cur, it.currency)}</div>
         <button class="x" data-del="${esc(it.key)}" aria-label="حذف">×</button></div>`;
     })

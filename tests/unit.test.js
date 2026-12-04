@@ -115,3 +115,14 @@ test('sameProduct: نفس الموديل، مواصفات مختلفة، مود�
   assert.equal(L.sameProduct('Sony WH-1000XM5', 'Sony WH-1000XM4'), 'different');
   assert.equal(L.sameProduct('Apple iPhone 15 128GB', 'ايفون 15 من ابل 128 جيجا'), 'similar');
 });
+
+test('dealEndsAt: عداد إكسترا بالوحدات حتى لو كل رقم في سطر', () => {
+  require('../src/lib/extractors.js');
+  const doc = (t) => ({ body: { innerText: t } });
+  const now = 1e12;
+  const exp = (((1 * 24 + 5) * 60 + 11) * 60 + 30) * 1000;
+  assert.equal(L.dealEndsAt(doc('العرض ينتهي خلال 1 أيام : 5 ساعات : 11 دقيقة : 30 ثانية'), now), now + exp);
+  assert.equal(L.dealEndsAt(doc('العرض ينتهي خلال\n1\nأيام\n:\n5\nساعات\n:\n11\nدقيقة\n:\n30\nثانية'), now), now + exp);
+  assert.equal(L.dealEndsAt(doc('ينتهي خلال 05:12:30'), now), now + (5 * 3600 + 12 * 60 + 30) * 1000);
+  assert.equal(L.dealEndsAt(doc('Ends in 3 hours'), now), now + 3 * 3600e3);
+});

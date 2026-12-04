@@ -48,6 +48,7 @@ async function recordPrice(product, source = 'visit') {
     watch: null,
   };
   Object.assign(item, {
+    storeName: product.storeName || item.storeName,
     title: product.title || item.title,
     url: product.url || item.url,
     image: product.image || item.image,
