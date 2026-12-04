@@ -37,6 +37,31 @@
       canonical: (id) => `https://ar.aliexpress.com/item/${id}.html`,
       currency: null, // يعتمد على إعداد عملة المستخدم
     },
+    // متاجر اختيارية (تجريبية): لا تعمل إلا إذا فعّلها المستخدم ووافق على صلاحيتها
+    jarir: {
+      id: 'jarir',
+      name: 'جرير',
+      optional: true,
+      beta: true,
+      origins: ['https://www.jarir.com/*'],
+      hostRe: /(^|\.)jarir\.com$/,
+      productUrlRe: /jarir\.com\/(?:sa-(?:ar|en)\/)?(?:[^?#]*\/)?[^/?#]*-(\d{6,})\.html/i,
+      searchUrl: (q) => `https://www.jarir.com/sa-ar/catalogsearch/result/?q=${encodeURIComponent(q)}`,
+      canonical: (id) => `https://www.jarir.com/sa-ar/p-${id}.html`,
+      currency: 'SAR',
+    },
+    extra: {
+      id: 'extra',
+      name: 'إكسترا',
+      optional: true,
+      beta: true,
+      origins: ['https://www.extra.com/*'],
+      hostRe: /(^|\.)extra\.com$/,
+      productUrlRe: /extra\.com\/(?:ar|en)-sa\/[^?#]*\/p\/(\d{6,})/i,
+      searchUrl: (q) => `https://www.extra.com/ar-sa/search/?text=${encodeURIComponent(q)}`,
+      canonical: (id) => `https://www.extra.com/ar-sa/p/${id}`,
+      currency: 'SAR',
+    },
   };
 
   function storeForUrl(url) {
@@ -108,7 +133,7 @@
 
   function priceFromEl(el) {
     if (!el) return null;
-    return L.parsePrice(el.getAttribute('content') || text(el));
+    return L.parsePrice(el.getAttribute('data-price-amount') || el.getAttribute('content') || text(el));
   }
 
   /* ---------------- صفحة المنتج: كل متجر ---------------- */
@@ -209,6 +234,33 @@
     };
   }
 
+  /** مستخرج عام للمتاجر الجديدة: JSON-LD أولاً (في extractProduct) ثم selectors شائعة. */
+  function extractGeneric(doc, url, store) {
+    const priceEl = first(doc, [
+      '[data-price-type="finalPrice"]',
+      '[itemprop="price"]',
+      '[class*="selling-price"]',
+      '[class*="current-price"]',
+      '[class*="price-now"]',
+      '[class*="final-price"]',
+      '[class*="special-price"] .price',
+    ]);
+    const wasEl = first(doc, ['[data-price-type="oldPrice"]', '[class*="old-price"]', '[class*="was-price"]', '[class*="strike"]']);
+    const id = (url.match(store.productUrlRe) || [])[1] || null;
+    return {
+      id,
+      title: text(first(doc, ['h1'])),
+      price: priceFromEl(priceEl),
+      was: priceFromEl(wasEl),
+      currency: L.detectCurrency(text(priceEl)) || store.currency,
+      image: meta(doc, 'og:image'),
+      rating: null,
+      ratingCount: null,
+      histogram: null,
+      reviews: [],
+    };
+  }
+
   const PRODUCT_EXTRACTORS = { amazon: extractAmazon, noon: extractNoon, aliexpress: extractAliExpress };
 
   /** يستخرج بيانات المنتج من الصفحة مع الرجوع لـ JSON-LD عند نقص الحقول. */
@@ -218,7 +270,7 @@
     const ids = productIdFromUrl(url);
     let p = {};
     try {
-      p = PRODUCT_EXTRACTORS[store.id](doc, url) || {};
+      p = (PRODUCT_EXTRACTORS[store.id] || ((d, u) => extractGeneric(d, u, store)))(doc, url) || {};
     } catch (e) {
       p = {};
     }
@@ -241,7 +293,7 @@
       store: store.id,
       storeName: store.name,
       key: `${store.id}:${p.id}`,
-      url: store.canonical(p.id),
+      url: store.optional ? String(url).split('#')[0] : store.canonical(p.id),
       currency: p.currency || store.currency || 'SAR',
       ...p,
     };
@@ -323,7 +375,7 @@
         title: title.slice(0, 200),
         price,
         currency: L.detectCurrency(priceMatch),
-        url: store.canonical(m[1]),
+        url: store.optional ? href.split('#')[0] : store.canonical(m[1]),
         image: img ? img.getAttribute('src') || img.getAttribute('data-src') : null,
       });
       if (results.length >= limit) break;

@@ -11,7 +11,7 @@
   const L = (root.Laqta = root.Laqta || {});
 
   L.CONFIG = {
-    version: '0.1.0',
+    version: '0.2.0',
 
     // رابط المستودع على GitHub — غيّره بعد رفع المشروع
     repoUrl: 'https://github.com/YOUR_GITHUB_USERNAME/laqta',
@@ -26,6 +26,8 @@
       // ضع قالب deeplink يحتوي {url}، مثال: "https://ad.admitad.com/g/XXXXXXXX/?ulp={url}"
       noon: { template: '' },
       aliexpress: { template: '' },
+      jarir: { template: '' },
+      extra: { template: '' },
     },
 
     // روابط الدعم — تظهر في النافذة المنبثقة فقط إذا لم تكن فارغة
@@ -34,14 +36,31 @@
       // { label: 'GitHub Sponsors', url: 'https://github.com/sponsors/...' },
     ],
 
+    // الإعدادات الافتراضية — كل شيء "هادئ" وخصوصي افتراضياً
+    defaults: {
+      theme: 'auto', // auto | light | dark
+      panelMode: 'pill', // pill: زر صغير | quiet: يظهر فقط عند صفقة مميزة أو خصم مشبوه | off: أيقونة الشريط فقط
+      compareEnabled: true,
+      notifyEnabled: true,
+      affiliateEnabled: false, // لا عمولة إلا بموافقة صريحة
+      onboarded: false,
+    },
+
+    issuesUrl: 'https://github.com/YOUR_GITHUB_USERNAME/laqta/issues/new',
+
     refreshMinutes: 360, // تحديث أسعار المنتجات المتتبعة كل 6 ساعات
     compareCacheHours: 6,
     maxHistoryPoints: 400,
+    maxItems: 1500, // حد أقصى للمنتجات المحفوظة حتى لا يكبر التخزين
+    pruneAfterDays: 120, // حذف المنتجات غير المتابعة التي لم تُزر منذ 4 شهور
   };
 
-  /** يبني الرابط الخارجي (مع العمولة إن كانت مفعلة ومهيأة). */
+  /**
+   * يبني الرابط الخارجي. العمولة "اختيارية بموافقة": لا تُضاف إلا إذا وافق
+   * المستخدم صراحة (affiliateEnabled === true) في صفحة الترحيب أو الإعدادات.
+   */
   L.outboundUrl = function outboundUrl(url, storeId, settings = {}) {
-    if (settings.affiliateEnabled === false) return url;
+    if (settings.affiliateEnabled !== true) return url;
     const aff = L.CONFIG.affiliate[storeId] || {};
     try {
       if (storeId === 'amazon' && aff.tag) {

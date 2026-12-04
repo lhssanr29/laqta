@@ -32,11 +32,14 @@ test('similarity يطابق نفس المنتج بعناوين مختلفة', ()
   assert.ok(L.similarity(a, c) < 0.35);
 });
 
-test('outboundUrl: لا يضيف عمولة بدون إعداد، ولا يستبدل tag موجود', () => {
+test('outboundUrl: العمولة بموافقة فقط، ولا يستبدل tag موجود', () => {
   assert.equal(L.outboundUrl('https://www.amazon.sa/dp/B0TEST1234', 'amazon'), 'https://www.amazon.sa/dp/B0TEST1234');
   L.CONFIG.affiliate.amazon.tag = 'laqta-21';
-  assert.match(L.outboundUrl('https://www.amazon.sa/dp/B0TEST1234', 'amazon'), /tag=laqta-21/);
-  assert.match(L.outboundUrl('https://www.amazon.sa/dp/B0X?tag=other-21', 'amazon'), /tag=other-21/);
+  const on = { affiliateEnabled: true };
+  // بدون موافقة صريحة: لا عمولة حتى لو كان الـ tag مُعدّاً
+  assert.equal(L.outboundUrl('https://www.amazon.sa/dp/B0TEST1234', 'amazon'), 'https://www.amazon.sa/dp/B0TEST1234');
+  assert.match(L.outboundUrl('https://www.amazon.sa/dp/B0TEST1234', 'amazon', on), /tag=laqta-21/);
+  assert.match(L.outboundUrl('https://www.amazon.sa/dp/B0X?tag=other-21', 'amazon', on), /tag=other-21/);
   assert.equal(L.outboundUrl('https://www.amazon.sa/dp/B0X', 'amazon', { affiliateEnabled: false }), 'https://www.amazon.sa/dp/B0X');
   L.CONFIG.affiliate.amazon.tag = '';
 });
@@ -92,4 +95,16 @@ test('تحليل التقييمات: مراجعات مكررة وعامة وشك
   assert.ok(r.trust < 40, String(r.trust));
   assert.equal(r.complaints[0].label, 'تقليد / غير أصلي');
   assert.ok(r.flags.some((f) => f.text.includes('بنفس النص')));
+});
+
+require('../src/lib/extractors.js');
+test('التعرف على روابط المنتجات لكل المتاجر', () => {
+  assert.deepEqual(L.productIdFromUrl('https://www.amazon.sa/-/en/Apple-AirPods/dp/B0CHWRXH8B/ref=sr_1_1'), { store: 'amazon', id: 'B0CHWRXH8B' });
+  assert.deepEqual(L.productIdFromUrl('https://www.noon.com/saudi-ar/airpods-pro/N53432547A/p/?o=x'), { store: 'noon', id: 'N53432547A' });
+  assert.deepEqual(L.productIdFromUrl('https://ar.aliexpress.com/item/1005006123456789.html?spm=1'), { store: 'aliexpress', id: '1005006123456789' });
+  assert.deepEqual(L.productIdFromUrl('https://www.jarir.com/apple-iphone-16-pro-smartphones-642584.html'), { store: 'jarir', id: '642584' });
+  assert.deepEqual(L.productIdFromUrl('https://www.jarir.com/sa-ar/apple-iphone-16-pro-smartphones-642584.html'), { store: 'jarir', id: '642584' });
+  assert.deepEqual(L.productIdFromUrl('https://www.extra.com/ar-sa/mobiles-tablets/mobiles/smartphone/motorola-edge/p/100366511'), { store: 'extra', id: '100366511' });
+  assert.equal(L.productIdFromUrl('https://www.extra.com/ar-om/x/p/100366511'), null); // عُمان، مو السعودية
+  assert.equal(L.productIdFromUrl('https://www.amazon.sa/s?k=airpods'), null);
 });

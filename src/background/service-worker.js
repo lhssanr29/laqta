@@ -1,13 +1,23 @@
 /*
  * لقطة — الخلفية (Manifest V3 service worker).
- * مسؤولة عن: سجل الأسعار، التتبع الدوري والتنبيهات، المقارنة بين المتاجر، الكوبونات.
+ * مسؤولة عن: حقن اللوحة عند الحاجة، سجل الأسعار، التتبع الدوري والتنبيهات،
+ * المقارنة بين المتاجر، الكوبونات، شارة الأيقونة، وتنظيف التخزين.
  * كل البيانات تبقى على جهاز المستخدم (chrome.storage.local) — لا سيرفر ولا تتبع.
  */
 importScripts('../lib/util.js', '../lib/seasons.js', '../lib/config.js', '../lib/extractors.js', '../lib/analysis.js');
 const L = self.Laqta;
 const DAY = L.DAY;
 
-/* ------------------------- التخزين ------------------------- */
+const PANEL_FILES = [
+  'src/lib/util.js',
+  'src/lib/seasons.js',
+  'src/lib/config.js',
+  'src/lib/extractors.js',
+  'src/lib/analysis.js',
+  'src/content/content.js',
+];
+
+/* ------------------------- الإعدادات والتخزين ------------------------- */
 
 const hKey = (key) => `h:${key}`;
 
@@ -22,7 +32,7 @@ async function saveItem(item) {
 
 async function getSettings() {
   const { settings } = await chrome.storage.local.get('settings');
-  return { affiliateEnabled: true, compareEnabled: true, notifyEnabled: true, ...(settings || {}) };
+  return { ...L.CONFIG.defaults, ...(settings || {}) };
 }
 
 /** يضيف قراءة سعر جديدة (يتجاهل التكرار خلال 3 ساعات إذا لم يتغير السعر). */
@@ -59,10 +69,66 @@ function thin(points, max) {
   return keep.length <= max ? keep : keep.slice(keep.length - max);
 }
 
+/** تنظيف دوري حتى لا يكبر التخزين مع الوقت. */
+async function prune() {
+  const all = await chrome.storage.local.get(null);
+  const now = Date.now();
+  const remove = [];
+  const items = [];
+  for (const [k, v] of Object.entries(all)) {
+    if (k.startsWith('c:') && (!v || now - v.t > DAY)) remove.push(k);
+    else if (k.startsWith('h:') && v) {
+      if (!v.watch && now - (v.updatedAt || v.createdAt || 0) > L.CONFIG.pruneAfterDays * DAY) remove.push(k);
+      else items.push([k, v]);
+    }
+  }
+  if (items.length > L.CONFIG.maxItems) {
+    items
+      .filter(([, v]) => !v.watch)
+      .sort((a, b) => (a[1].updatedAt || 0) - (b[1].updatedAt || 0))
+      .slice(0, items.length - L.CONFIG.maxItems)
+      .forEach(([k]) => remove.push(k));
+  }
+  if (remove.length) await chrome.storage.local.remove(remove);
+  return remove.length;
+}
+
+/* ------------------------- المتاجر المفعّلة ------------------------- */
+
+async function enabledStores() {
+  const out = [];
+  for (const s of Object.values(L.STORES)) {
+    if (!s.optional) out.push(s);
+    else if (await chrome.permissions.contains({ origins: s.origins })) out.push(s);
+  }
+  return out;
+}
+
+/** تسجيل المحمّل الخفيف على المتاجر الاختيارية بعد موافقة المستخدم. */
+async function syncOptionalStoreScripts() {
+  const registered = await chrome.scripting.getRegisteredContentScripts();
+  for (const s of Object.values(L.STORES).filter((x) => x.optional)) {
+    const id = `laqta-loader-${s.id}`;
+    const has = registered.some((r) => r.id === id);
+    const allowed = await chrome.permissions.contains({ origins: s.origins });
+    if (allowed && !has) {
+      await chrome.scripting.registerContentScripts([{ id, matches: s.origins, js: ['src/content/loader.js'], runAt: 'document_idle' }]);
+    } else if (!allowed && has) {
+      await chrome.scripting.unregisterContentScripts({ ids: [id] });
+    }
+  }
+}
+chrome.permissions.onAdded.addListener(syncOptionalStoreScripts);
+chrome.permissions.onRemoved.addListener(syncOptionalStoreScripts);
+
 /* ------------------------- offscreen لتحليل HTML ------------------------- */
 
 let creatingOffscreen = null;
+let offscreenTimer = null;
 async function ensureOffscreen() {
+  clearTimeout(offscreenTimer);
+  // نغلق المستند الخفي بعد 20 ثانية بدون استخدام لتوفير الذاكرة
+  offscreenTimer = setTimeout(() => chrome.offscreen.closeDocument().catch(() => {}), 20000);
   const contexts = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
   if (contexts.length) return;
   if (!creatingOffscreen) {
@@ -78,14 +144,21 @@ async function ensureOffscreen() {
 }
 
 async function fetchAndParse(url, mode, storeId) {
-  const res = await fetch(url, {
-    credentials: 'omit',
-    headers: { 'Accept-Language': 'ar-SA,ar;q=0.9,en;q=0.8' },
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const html = await res.text();
-  await ensureOffscreen();
-  return chrome.runtime.sendMessage({ target: 'offscreen', type: 'parse', html, url, mode, store: storeId });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const res = await fetch(url, {
+      credentials: 'omit', // لا نرسل حساباتك أو الكوكيز للمتاجر
+      signal: ctrl.signal,
+      headers: { 'Accept-Language': 'ar-SA,ar;q=0.9,en;q=0.8' },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const html = await res.text();
+    await ensureOffscreen();
+    return await chrome.runtime.sendMessage({ target: 'offscreen', type: 'parse', html, url, mode, store: storeId });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /* ------------------------- المقارنة بين المتاجر ------------------------- */
@@ -96,20 +169,20 @@ async function compare(product) {
 
   const cacheKey = `c:${product.key}`;
   const cached = (await chrome.storage.local.get(cacheKey))[cacheKey];
-  if (cached && Date.now() - cached.t < L.CONFIG.compareCacheHours * 60 * 60 * 1000) return cached.data;
+  if (cached && Date.now() - cached.t < L.CONFIG.compareCacheHours * 60 * 60 * 1000) return decorate(cached.data, settings);
 
   const query = L.searchQueryFromTitle(product.title);
-  const others = Object.values(L.STORES).filter((s) => s.id !== product.store);
+  const others = (await enabledStores()).filter((s) => s.id !== product.store);
   const settled = await Promise.allSettled(
     others.map(async (s) => {
       const results = (await fetchAndParse(s.searchUrl(query), 'search', s.id)) || [];
       return results
-        .map((r) => ({ ...r, storeName: s.name, match: L.similarity(product.title, r.title) }))
+        .map((r) => ({ ...r, storeName: s.name, beta: Boolean(s.beta), match: L.similarity(product.title, r.title) }))
         .filter((r) => r.match >= 0.35 && !L.isAccessoryOf(r.title, product.title))
         // سعر أقل من ثلث سعر المنتج = غالباً إكسسوار أو منتج مختلف
         .filter((r) => !r.currency || r.currency !== product.currency || r.price >= product.price * 0.33)
         .sort((a, b) => b.match - a.match || a.price - b.price)
-        .slice(0, 3);
+        .slice(0, 2);
     })
   );
 
@@ -119,10 +192,18 @@ async function compare(product) {
     errors: settled
       .map((r, i) => (r.status === 'rejected' ? { store: others[i].id, storeName: others[i].name, error: String(r.reason && r.reason.message) } : null))
       .filter(Boolean),
+    searched: others.map((s) => s.name),
   };
-  data.results.forEach((r) => (r.outUrl = L.outboundUrl(r.url, r.store, settings)));
   await chrome.storage.local.set({ [cacheKey]: { t: Date.now(), data } });
-  return data;
+  return decorate(data, settings);
+}
+
+/** نضيف معلومة "رابط عمولة" لكل نتيجة حتى نعرضها للمستخدم بشفافية. */
+function decorate(data, settings) {
+  return {
+    ...data,
+    results: data.results.map((r) => ({ ...r, affiliate: L.outboundUrl(r.url, r.store, settings) !== r.url })),
+  };
 }
 
 /* ------------------------- الكوبونات ------------------------- */
@@ -132,19 +213,39 @@ async function getCoupons(storeId) {
   let list = couponsCache && Date.now() - couponsCache.t < 12 * 60 * 60 * 1000 ? couponsCache.list : null;
   if (!list) {
     try {
-      const res = await fetch(L.CONFIG.couponsUrl, { cache: 'no-cache' });
+      // ملف بيانات JSON فقط (ليس كوداً) — raw.githubusercontent يسمح بـ CORS بدون صلاحيات إضافية
+      const res = await fetch(L.CONFIG.couponsUrl, { cache: 'no-cache', credentials: 'omit' });
       if (!res.ok) throw new Error(res.status);
       list = (await res.json()).coupons || [];
     } catch (_) {
-      // رجوع للنسخة المضمّنة مع الإضافة
       const res = await fetch(chrome.runtime.getURL('data/coupons.json'));
       list = (await res.json()).coupons || [];
     }
+    list = list.filter((c) => c && typeof c.code === 'string' && typeof c.store === 'string');
     await chrome.storage.local.set({ couponsCache: { t: Date.now(), list } });
   }
   const today = new Date().toISOString().slice(0, 10);
   return list.filter((c) => c.store === storeId && (!c.expires || c.expires >= today));
 }
+
+/* ------------------------- شارة الأيقونة + نتيجة التبويب ------------------------- */
+
+const BADGE = {
+  fake: { text: '!', color: '#b3261e' },
+  suspicious: { text: '!', color: '#c25b00' },
+  great: { text: '✓', color: '#0a7d45' },
+  good: { text: '✓', color: '#2f8f4e' },
+};
+
+async function setTabResult(tabId, payload) {
+  if (tabId == null) return;
+  const b = payload && BADGE[payload.deal.verdict];
+  chrome.action.setBadgeText({ tabId, text: b ? b.text : '' }).catch(() => {});
+  if (b) chrome.action.setBadgeBackgroundColor({ tabId, color: b.color }).catch(() => {});
+  await chrome.storage.session.set({ [`tab:${tabId}`]: payload }).catch(() => {});
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(`tab:${tabId}`).catch(() => {}));
 
 /* ------------------------- التتبع الدوري والتنبيهات ------------------------- */
 
@@ -152,6 +253,7 @@ async function refreshWatched() {
   const all = await chrome.storage.local.get(null);
   const watched = Object.values(all).filter((v) => v && v.key && v.watch);
   const settings = await getSettings();
+  const canNotify = settings.notifyEnabled && (await chrome.permissions.contains({ permissions: ['notifications'] }));
   for (const item of watched) {
     try {
       const p = await fetchAndParse(item.url, 'product', item.store);
@@ -161,13 +263,12 @@ async function refreshWatched() {
       const now = p.price;
       const hitTarget = item.watch.target && now <= item.watch.target && (!before || before > item.watch.target);
       const bigDrop = before && now <= before * 0.9;
-      if (settings.notifyEnabled && (hitTarget || bigDrop)) {
-        chrome.notifications.create(`laqta:${item.key}:${Date.now()}`, {
+      if (canNotify && (hitTarget || bigDrop)) {
+        chrome.notifications.create(`laqta|${item.key}|${Date.now()}`, {
           type: 'basic',
           iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-          title: hitTarget ? 'لقطة 🎯 وصل السعر لهدفك!' : 'لقطة 📉 نزل السعر',
+          title: hitTarget ? 'لقطة: وصل السعر لهدفك 🎯' : 'لقطة: نزل السعر 📉',
           message: `${(updated.title || '').slice(0, 70)}\n${L.formatMoney(before, updated.currency)} ← ${L.formatMoney(now, updated.currency)}`,
-          priority: 2,
         });
       }
       await new Promise((r) => setTimeout(r, 1500 + Math.random() * 2500)); // لا نضغط على المتاجر
@@ -177,26 +278,44 @@ async function refreshWatched() {
   }
 }
 
-chrome.notifications.onClicked.addListener(async (nid) => {
-  const key = nid.split(':').slice(1, 3).join(':');
-  const item = await getItem(key);
-  if (item) chrome.tabs.create({ url: L.outboundUrl(item.url, item.store, await getSettings()) });
-});
+if (chrome.notifications) {
+  chrome.notifications.onClicked.addListener(async (nid) => {
+    const key = nid.split('|')[1];
+    const item = await getItem(key);
+    if (item) chrome.tabs.create({ url: item.url }); // رابط مباشر — التنبيهات بدون عمولة
+  });
+}
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   chrome.alarms.create('laqta-refresh', { periodInMinutes: L.CONFIG.refreshMinutes, delayInMinutes: 5 });
+  chrome.alarms.create('laqta-prune', { periodInMinutes: 24 * 60, delayInMinutes: 30 });
+  await syncOptionalStoreScripts();
+  if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') });
 });
-chrome.alarms.onAlarm.addListener((a) => a.name === 'laqta-refresh' && refreshWatched());
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name === 'laqta-refresh') refreshWatched();
+  if (a.name === 'laqta-prune') prune();
+});
 
 /* ------------------------- الرسائل ------------------------- */
 
 const handlers = {
-  async 'product:seen'({ product }) {
+  async inject(_msg, sender) {
+    if (!sender.tab) return false;
+    const store = L.storeForUrl(sender.tab.url || sender.url);
+    if (!store) return false;
+    await chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, files: PANEL_FILES });
+    return true;
+  },
+  async 'product:seen'({ product }, sender) {
     const item = await recordPrice(product, 'visit');
     const deal = L.analyzeDeal({ current: product.price, was: product.was, history: item.points, store: product.store });
     const reviews = L.analyzeReviews({ rating: product.rating, count: product.ratingCount, histogram: product.histogram, texts: product.reviews || [] });
+    const payload = { item, deal, reviews, product: { key: product.key, title: product.title, price: product.price, was: product.was, currency: product.currency, storeName: product.storeName } };
+    await setTabResult(sender.tab && sender.tab.id, payload);
     return { item, deal, reviews, settings: await getSettings() };
   },
+  'tab:result': async ({ tabId }) => (await chrome.storage.session.get(`tab:${tabId}`))[`tab:${tabId}`] || null,
   compare: ({ product }) => compare(product),
   'coupons:get': ({ store }) => getCoupons(store),
   async 'watch:set'({ key, target }) {
@@ -214,8 +333,10 @@ const handlers = {
     }
     return item;
   },
-  async 'outbound:open'({ url, store }) {
-    await chrome.tabs.create({ url: L.outboundUrl(url, store, await getSettings()) });
+  async 'outbound:open'({ url, store }, sender) {
+    const known = L.storeForUrl(url);
+    if (!known || known.id !== store) return false; // لا نفتح إلا روابط المتاجر المعروفة
+    await chrome.tabs.create({ url: L.outboundUrl(url, store, await getSettings()), index: sender.tab ? sender.tab.index + 1 : undefined });
     return true;
   },
   async 'items:list'() {
@@ -229,20 +350,43 @@ const handlers = {
     await chrome.storage.local.remove([hKey(key), `c:${key}`]);
     return true;
   },
+  async 'data:export'() {
+    const all = await chrome.storage.local.get(null);
+    return Object.fromEntries(Object.entries(all).filter(([k]) => k.startsWith('h:') || k === 'settings'));
+  },
+  async 'data:clear'() {
+    const { settings } = await chrome.storage.local.get('settings');
+    await chrome.storage.local.clear();
+    if (settings) await chrome.storage.local.set({ settings });
+    await chrome.storage.session.clear().catch(() => {});
+    return true;
+  },
+  async 'storage:usage'() {
+    const bytes = await chrome.storage.local.getBytesInUse(null);
+    const all = await chrome.storage.local.get(null);
+    return { bytes, items: Object.keys(all).filter((k) => k.startsWith('h:')).length };
+  },
   'settings:get': () => getSettings(),
   async 'settings:set'({ settings }) {
     const merged = { ...(await getSettings()), ...settings };
     await chrome.storage.local.set({ settings: merged });
     return merged;
   },
+  'stores:list': async () => {
+    const enabled = new Set((await enabledStores()).map((s) => s.id));
+    return Object.values(L.STORES).map((s) => ({ id: s.id, name: s.name, optional: Boolean(s.optional), beta: Boolean(s.beta), origins: s.origins || [], enabled: enabled.has(s.id) }));
+  },
+  'stores:sync': () => syncOptionalStoreScripts().then(() => true),
   'refresh:now': () => refreshWatched().then(() => true),
 };
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.target === 'offscreen') return false;
+  // نقبل الرسائل من الإضافة نفسها فقط (وليس من صفحات الويب)
+  if (sender.id !== chrome.runtime.id) return false;
   const h = handlers[msg.type];
   if (!h) return false;
-  Promise.resolve(h(msg))
+  Promise.resolve(h(msg, sender))
     .then((data) => sendResponse({ ok: true, data }))
     .catch((e) => sendResponse({ ok: false, error: String(e && e.message) }));
   return true;

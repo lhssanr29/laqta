@@ -3,29 +3,27 @@
   "name": "__MSG_extName__",
   "short_name": "Laqta",
   "description": "__MSG_extDescription__",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "default_locale": "ar",
+  "minimum_chrome_version": "116",
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": { "default_popup": "src/popup/popup.html", "default_title": "لقطة" },
   "background": { "service_worker": "src/background/service-worker.js" },
-  "permissions": ["storage", "alarms", "notifications", "offscreen"],
-  "host_permissions": [
-    "https://www.amazon.sa/*",
-    "https://*.noon.com/*",
-    "https://*.aliexpress.com/*",
-    "https://raw.githubusercontent.com/*"
-  ],
+  "permissions": ["storage", "alarms", "offscreen", "scripting"],
+  "optional_permissions": ["notifications"],
+  "host_permissions": ["https://www.amazon.sa/*", "https://*.noon.com/*", "https://*.aliexpress.com/*"],
+  "optional_host_permissions": ["https://www.jarir.com/*", "https://www.extra.com/*"],
   "content_scripts": [
     {
       "matches": ["https://www.amazon.sa/*", "https://www.noon.com/*", "https://*.aliexpress.com/*"],
-      "js": ["src/lib/util.js", "src/lib/seasons.js", "src/lib/config.js", "src/lib/extractors.js", "src/lib/analysis.js", "src/content/content.js"],
+      "js": ["src/content/loader.js"],
       "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
       "resources": ["src/content/panel.css"],
-      "matches": ["https://www.amazon.sa/*", "https://www.noon.com/*", "https://*.aliexpress.com/*"]
+      "matches": ["https://www.amazon.sa/*", "https://www.noon.com/*", "https://*.aliexpress.com/*", "https://www.jarir.com/*", "https://www.extra.com/*"]
     }
   ]
 }

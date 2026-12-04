@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مرحباً بك في لقطة</title>
+<link rel="stylesheet" href="../popup/popup.css">
+<style>
+  body { width:auto; max-width:640px; margin:0 auto; padding:24px 16px 48px; min-height:100vh; }
+  h1 { font-size:26px; margin:8px 0 4px; }
+  h2 { font-size:16px; margin:0 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:14px 0; }
+  .promise { display:grid; gap:8px; padding:0; list-style:none; margin:0; }
+  .promise li::before { content:"✓ "; color:var(--good); font-weight:800; }
+  .choice { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .done { color:var(--good); font-weight:700; }
+</style>
+</head>
+<body>
+  <img src="../../icons/icon128.png" alt="" width="56" height="56">
+  <h1>أهلاً فيك في لقطة 🎯</h1>
+  <p class="muted">أداة مفتوحة المصدر تكشف لك الخصم الوهمي قبل لا تدفع.</p>
+
+  <div class="card">
+    <h2>وعودنا لك</h2>
+    <ul class="promise">
+      <li>سجل أسعارك ومنتجاتك محفوظة على جهازك فقط. ما عندنا سيرفر ولا حسابات.</li>
+      <li>ما نقرأ أي موقع غير المتاجر المدعومة، وجرير وإكسترا ما تشتغل إلا إذا فعّلتها بنفسك.</li>
+      <li>ما نعدّل أي رابط أو زر في صفحات المتاجر، وما نطبّق كوبونات من وراك.</li>
+      <li>كل حكم يطلع معه سببه. والكود كله مفتوح وتقدر تراجعه.</li>
+      <li>خفيفة: ما تشتغل إلا في صفحة المنتج، والمقارنة ما تبدأ إلا لما تفتح اللوحة.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>تبي تدعم لقطة؟ (اختياري)</h2>
+    <p>إذا وافقت، أزرار "اذهب" داخل لوحة لقطة تصير روابط عمولة تعطينا نسبة صغيرة من المتجر. <strong>السعر عليك ما يتغير أبداً</strong>، وأي رابط عمولة ينعلّم بـ 🔗. وتقدر تغير رأيك من الإعدادات في أي وقت.</p>
+    <div class="choice">
+      <button class="btn" data-aff="1">أوافق، أبي أدعمكم</button>
+      <button class="btn ghost" data-aff="0">لا، شكراً</button>
+    </div>
+    <p id="affDone" class="done" hidden></p>
+  </div>
+
+  <div class="card">
+    <h2>تنبيهات نزول السعر (اختياري)</h2>
+    <p>إذا تابعت منتج وحددت سعر، نرسل لك إشعار لما يوصل له.</p>
+    <button class="btn ghost" id="notify">فعّل التنبيهات</button>
+    <span id="notifyDone" class="done" hidden>تم ✓</span>
+  </div>
+
+  <div class="card">
+    <h2>المظهر</h2>
+    <div class="row">
+      <label><input type="radio" name="theme" value="auto" checked> تلقائي</label>
+      <label><input type="radio" name="theme" value="light"> فاتح</label>
+      <label><input type="radio" name="theme" value="dark"> داكن</label>
+    </div>
+  </div>
+
+  <p>جاهز! افتح أي منتج في <strong>أمازون السعودية</strong> أو <strong>نون</strong> أو <strong>علي إكسبريس</strong>، وبيطلع لك زر لقطة الصغير أسفل الصفحة.</p>
+
+  <script src="../lib/config.js"></script>
+  <script src="welcome.js"></script>
+</body>
+</html>
