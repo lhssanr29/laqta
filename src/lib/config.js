@@ -32,8 +32,7 @@
 
     // روابط الدعم — تظهر في النافذة المنبثقة فقط إذا لم تكن فارغة
     donate: [
-      // { label: 'ادعمنا على Ko-fi', url: 'https://ko-fi.com/...' },
-      // { label: 'GitHub Sponsors', url: 'https://github.com/sponsors/...' },
+      { label: 'ادعم لقطة ☕', url: 'https://ko-fi.com/laqta_sa' },
     ],
 
     // الإعدادات الافتراضية — كل شيء "هادئ" وخصوصي افتراضياً
