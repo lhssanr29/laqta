@@ -99,3 +99,6 @@ summary { cursor: pointer; color: var(--accent); font-size: 12.5px; font-weight:
 .watching { font-size: 13px; }
 .link { all: unset; cursor: pointer; color: var(--muted); font-size: 12.5px; text-decoration: underline; }
 .rev { font-size: 13px; color: var(--warn); }
+/* الحكم أوضح في الوضع الداكن */
+@media (prefers-color-scheme: dark) { .root:not([data-theme="light"]) .verdict { color: color-mix(in srgb, var(--v) 55%, #fff); } }
+.root[data-theme="dark"] .verdict { color: color-mix(in srgb, var(--v) 55%, #fff); }

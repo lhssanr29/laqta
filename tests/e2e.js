@@ -27,7 +27,8 @@ const DAY = 864e5;
     r.fulfill({
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ coupons: [{ store: 'amazon', code: 'TESTCODE', title_ar: 'كوبون تجريبي للاختبار فقط', verified_at: '2026-12-01' }] }),
+      // STORE_SHOTS=1: بدون كوبون تجريبي (لصور المتجر)
+      body: JSON.stringify({ coupons: process.env.STORE_SHOTS ? [] : [{ store: 'amazon', code: 'TESTCODE', title_ar: 'كوبون تجريبي للاختبار فقط', verified_at: '2026-12-01' }] }),
     })
   );
 
