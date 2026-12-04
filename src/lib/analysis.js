@@ -157,7 +157,7 @@
       while (i > 0 && pts[i - 1].p <= current * 1.01) i--;
       if (i > 0 && i < pts.length && pts[i - 1].p > current * 1.02) drop = { from: pts[i - 1].p, to: current, since: pts[i].t };
     }
-    const facts = stats ? { median: stats.median, min: stats.min, max: stats.max, claimedPct, realPct, drop } : { claimedPct, realPct, drop };
+    const facts = stats ? { median: stats.median, min: stats.min, max: stats.max, claimedPct, realPct, drop, was } : { claimedPct, realPct, drop, was };
     return { verdict, score, claimedPct, stats, reasons, facts };
   }
 
@@ -191,6 +191,9 @@
           : 'تنويه: هذا سعره من فترة. إذا مو مستعجل، اضغط 🔔 ونقولك إذا نزل.',
       };
     }
+    // منتج جديد والمتجر كاتب خصم: نقوله بصدق إنا شفناه بس ما نقدر نتأكد للحين
+    if (deal.verdict === 'insufficient' && f.claimedPct > 0 && f.was)
+      return { note: `المتجر يقول خصم ${f.claimedPct}% (كان ${mt(f.was)})، بس ما نقدر نتأكد منه للحين.` };
     if (deal.verdict === 'suspicious') {
       if (f.realPct != null && f.claimedPct) return { note: `تنويه: الخصم الحقيقي ${f.realPct}% بس، مو ${f.claimedPct}% زي ما يقول المتجر.` };
       if (f.claimedPct) return { note: `تنويه: خصم ${f.claimedPct}% غالباً محسوب من سعر مرفوع. قارن السعر نفسه، مو النسبة.` };

@@ -163,3 +163,12 @@ test('تحت الحكم: سعر زين = كان/صار ومن متى، عادي 
   if (sus.verdict === 'suspicious') assert.match(L.verdictExtra(sus).note, /78%/);
   assert.equal(L.sinceText(QUIET.getTime(), QUIET.getTime()), 'من اليوم');
 });
+
+test('منتج جديد مع خصم مكتوب: نعرضه بدون ما نحكم', () => {
+  L.displayCurrency = 'SAR';
+  const d = L.analyzeDeal({ current: 299, was: 369, history: [], store: 'amazon', now: QUIET });
+  assert.equal(d.verdict, 'insufficient');
+  assert.match(L.verdictExtra(d, 'SAR').note, /^المتجر يقول خصم 19% \(كان .*369|٣٦٩.*\)، بس ما نقدر نتأكد منه للحين\.$/);
+  // بدون خصم مكتوب: ما نضيف شي
+  assert.equal(L.verdictExtra(L.analyzeDeal({ current: 299, history: [], now: QUIET }), 'SAR'), null);
+});
