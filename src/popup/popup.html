@@ -62,8 +62,11 @@
       <label class="opt"><input type="checkbox" data-setting="affiliateEnabled"> ادعم لقطة: روابط "روح له" تصير روابط عمولة (السعر عليك ما يتغير)</label>
       <div class="row" style="margin-top:8px">
         <button class="btn ghost" id="export">نسخة من بياناتي</button>
+        <button class="btn ghost" id="import">استرجاع نسخة</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
         <button class="btn danger" id="clear">امسح كل شي</button>
       </div>
+      <p class="muted small">💡 خذ نسخة من وقت لوقت. إذا حذفت الإضافة من المتصفح، بياناتها تنحذف معها.</p>
       <p class="muted" id="usage"></p>
     </details>
   </main>

@@ -265,6 +265,22 @@ async function renderSettings() {
     a.download = `laqta-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
   };
+  $('#import').onclick = () => $('#importFile').click();
+  $('#importFile').onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    let data = null;
+    try { data = JSON.parse(await file.text()); } catch {}
+    const r = data ? await send('data:import', { data }) : null;
+    if (r && r.ok) {
+      alert(`تم ✓ رجّعنا ${r.count} منتج.`);
+      renderItems();
+      renderUsage();
+    } else {
+      alert('هذا الملف مو نسخة من لقطة. اختر ملف laqta-….json');
+    }
+  };
   $('#clear').onclick = async () => {
     if (!confirm('أكيد؟ بينمسح سجل الأسعار وكل المنتجات.')) return;
     await send('data:clear');

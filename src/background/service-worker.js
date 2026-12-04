@@ -544,6 +544,27 @@ const handlers = {
     const all = await chrome.storage.local.get(null);
     return Object.fromEntries(Object.entries(all).filter(([k]) => k.startsWith('h:') || k === 'settings'));
   },
+  // استرجاع نسخة: يدمج مع الموجود (ما يمسح شي)، والقراءات تنضم حسب الوقت
+  async 'data:import'(msg) {
+    const data = msg && msg.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { error: 'bad' };
+    const incoming = Object.entries(data).filter(([k, v]) => k.startsWith('h:') && v && typeof v === 'object' && Array.isArray(v.points) && typeof v.key === 'string' && k === hKey(v.key));
+    if (!incoming.length) return { error: 'empty' };
+    const current = await chrome.storage.local.get(incoming.map(([k]) => k));
+    const out = {};
+    for (const [k, v] of incoming) {
+      const pts = v.points.filter((x) => x && Number.isFinite(x.t) && Number.isFinite(x.p) && x.p > 0);
+      const old = current[k];
+      if (!old) { out[k] = { ...v, points: pts }; continue; }
+      const byT = new Map();
+      for (const x of [...(old.points || []), ...pts]) byT.set(x.t, x);
+      let merged = [...byT.values()].sort((a, b) => a.t - b.t);
+      if (merged.length > L.CONFIG.maxHistoryPoints) merged = thin(merged, L.CONFIG.maxHistoryPoints);
+      out[k] = { ...v, ...old, watch: old.watch || v.watch || null, points: merged };
+    }
+    await chrome.storage.local.set(out);
+    return { ok: true, count: incoming.length };
+  },
   async 'data:clear'() {
     const { settings } = await chrome.storage.local.get('settings');
     await chrome.storage.local.clear();
