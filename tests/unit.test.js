@@ -126,3 +126,19 @@ test('dealEndsAt: عداد إكسترا بالوحدات حتى لو كل رقم
   assert.equal(L.dealEndsAt(doc('ينتهي خلال 05:12:30'), now), now + (5 * 3600 + 12 * 60 + 30) * 1000);
   assert.equal(L.dealEndsAt(doc('Ends in 3 hours'), now), now + 3 * 3600e3);
 });
+
+test('عملة العرض: ريال ↔ دولار بالسعر الثابت، والباقي ما يتغير', () => {
+  L.displayCurrency = 'USD';
+  assert.deepEqual(L.convertMoney(375, 'SAR'), [100, 'USD']);
+  assert.deepEqual(L.convertMoney(50, 'AED'), [50, 'AED']);
+  assert.match(L.formatMoney(3750, 'SAR'), /1,000|١٬٠٠٠/);
+  assert.match(L.formatMoney(3750, 'SAR'), /\$|US/);
+  const hist = mk(QUIET, [[60, 150], [45, 152], [30, 149], [15, 151], [0, 140]]);
+  const r = L.analyzeDeal({ current: 140, was: 300, history: hist, store: 'noon', currency: 'SAR', now: QUIET });
+  assert.ok(r.reasons.some((x) => x.text.includes('$80')), JSON.stringify(r.reasons));
+  L.displayCurrency = 'SAR';
+  assert.deepEqual(L.convertMoney(10, 'USD'), [37.5, 'SAR']);
+  L.displayCurrency = 'auto';
+  assert.deepEqual(L.convertMoney(10, 'USD'), [10, 'USD']);
+  assert.ok(L.analyzeDeal({ current: 140, was: 300, history: hist, store: 'noon', now: QUIET }).reasons.some((x) => x.text.includes('(300)')));
+});

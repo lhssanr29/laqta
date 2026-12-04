@@ -370,6 +370,7 @@
     if (state.product !== p || !result) return;
     state.result = result;
     settings = { ...settings, ...(result.settings || {}) };
+    L.displayCurrency = settings.displayCurrency;
     render();
     checkDeadline();
   }
@@ -390,12 +391,25 @@
   L.onUrlChange = detect;
   chrome.storage.onChanged.addListener((changes) => {
     if (changes.settings && changes.settings.newValue) {
+      const curChanged = (changes.settings.newValue.displayCurrency || 'auto') !== (settings.displayCurrency || 'auto');
       settings = { ...settings, ...changes.settings.newValue };
-      if (state.product) render();
+      L.displayCurrency = settings.displayCurrency;
+      // تغيّرت العملة: نعيد التحليل عشان الأرقام داخل الأسباب تتحوّل بعد
+      if (curChanged && state.product) {
+        const p = state.product;
+        render();
+        send('product:seen', { product: p }).then((r) => {
+          if (r && state.product === p) {
+            state.result = r;
+            render();
+          }
+        });
+      } else if (state.product) render();
     }
   });
   send('settings:get').then((s) => {
     if (s) settings = s;
+    L.displayCurrency = settings.displayCurrency;
     detect();
   });
 })();

@@ -38,6 +38,7 @@
     // الإعدادات الافتراضية — كل شيء "هادئ" وخصوصي افتراضياً
     defaults: {
       theme: 'auto', // auto | light | dark
+      displayCurrency: 'auto', // auto: عملة المتجر | SAR | USD
       panelMode: 'pill', // pill: زر صغير | quiet: يظهر فقط عند صفقة مميزة أو خصم مشبوه | off: أيقونة الشريط فقط
       compareEnabled: true,
       notifyEnabled: true,

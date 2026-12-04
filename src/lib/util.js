@@ -102,15 +102,30 @@
     return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
   }
 
+  /*
+   * عملة العرض: 'auto' (عملة المتجر) أو 'SAR' أو 'USD'.
+   * الريال مربوط بالدولار رسمياً (1$ = 3.75 ر.س)، فالتحويل ثابت وما نحتاج إنترنت.
+   * العملات الثانية (درهم، يورو…) تنعرض زي ما هي.
+   */
+  const PEG = { SAR: 1, USD: 3.75 };
+  function convertMoney(value, currency = 'SAR') {
+    const to = L.displayCurrency;
+    if (value == null || !to || to === 'auto' || to === currency || !PEG[currency] || !PEG[to]) return [value, currency];
+    return [(value * PEG[currency]) / PEG[to], to];
+  }
+
   function formatMoney(value, currency = 'SAR', locale = 'ar-SA') {
     if (value == null) return '—';
+    [value, currency] = convertMoney(value, currency);
     try {
       return new Intl.NumberFormat(locale, {
         style: 'currency',
         currency,
         minimumFractionDigits: value >= 100 || Number.isInteger(value) ? 0 : 2,
         maximumFractionDigits: value >= 100 ? 0 : 2,
-      }).format(value);
+      })
+        .format(value)
+        .replace('US$', '$'); // "$" أوضح للناس من "US$"
     } catch (_) {
       return `${value.toFixed(2)} ${currency}`;
     }
@@ -176,6 +191,7 @@
     searchQueryFromTitle,
     median,
     formatMoney,
+    convertMoney,
     DAY,
   });
 

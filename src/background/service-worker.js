@@ -33,7 +33,9 @@ async function saveItem(item) {
 
 async function getSettings() {
   const { settings } = await chrome.storage.local.get('settings');
-  return { ...L.CONFIG.defaults, ...(settings || {}) };
+  const s = { ...L.CONFIG.defaults, ...(settings || {}) };
+  L.displayCurrency = s.displayCurrency;
+  return s;
 }
 
 /** يضيف قراءة سعر جديدة (يتجاهل التكرار خلال 3 ساعات إذا لم يتغير السعر). */
@@ -362,7 +364,8 @@ async function deadlineAlarm(key) {
   if (!item || !item.remind) return;
   const left = Math.max(1, Math.round((item.remind.at - Date.now()) / 60e3));
   const price = item.points.length ? item.points[item.points.length - 1].p : null;
-  const deal = price ? L.analyzeDeal({ current: price, was: item.lastWas, history: item.points, store: item.store }) : null;
+  await getSettings();
+  const deal = price ? L.analyzeDeal({ current: price, was: item.lastWas, history: item.points, store: item.store, currency: item.currency }) : null;
   const fake = deal && (deal.verdict === 'fake' || deal.verdict === 'suspicious');
   item.remind = null;
   await saveItem(item);
@@ -391,11 +394,12 @@ const handlers = {
   },
   async 'product:seen'({ product }, sender) {
     const item = await recordPrice(product, 'visit');
-    const deal = L.analyzeDeal({ current: product.price, was: product.was, history: item.points, store: product.store });
+    const settings = await getSettings(); // يضبط عملة العرض قبل كتابة الأسباب
+    const deal = L.analyzeDeal({ current: product.price, was: product.was, history: item.points, store: product.store, currency: product.currency });
     const reviews = L.analyzeReviews({ rating: product.rating, count: product.ratingCount, histogram: product.histogram, texts: product.reviews || [] });
     const payload = { item, deal, reviews, product: { key: product.key, title: product.title, price: product.price, was: product.was, currency: product.currency, storeName: product.storeName } };
     await setTabResult(sender.tab && sender.tab.id, payload);
-    return { item, deal, reviews, settings: await getSettings() };
+    return { item, deal, reviews, settings };
   },
   'tab:result': async ({ tabId }) => (await chrome.storage.session.get(`tab:${tabId}`))[`tab:${tabId}`] || null,
   compare: ({ product }) => compare(product),
@@ -481,6 +485,7 @@ const handlers = {
   async 'settings:set'({ settings }) {
     const merged = { ...(await getSettings()), ...settings };
     await chrome.storage.local.set({ settings: merged });
+    L.displayCurrency = merged.displayCurrency;
     return merged;
   },
   'stores:list': async () => {

@@ -7,7 +7,14 @@
   const DAY = 24 * 60 * 60 * 1000;
   const median = (a) => L.median(a);
   // تنسيق الأرقام داخل النصوص: بدون كسور للأسعار الكبيرة
-  const n = (v) => (v == null ? '—' : v >= 100 ? String(Math.round(v)) : String(Math.round(v * 100) / 100));
+  // إذا المستخدم اختار عملة غير عملة المتجر، نحوّل ونكتب الرمز عشان ما يلتبس
+  let CUR = 'SAR';
+  const n = (v) => {
+    if (v == null) return '—';
+    const [x, c] = L.convertMoney ? L.convertMoney(v, CUR) : [v, CUR];
+    const s = x >= 100 ? String(Math.round(x)) : String(Math.round(x * 100) / 100);
+    return c === CUR ? s : c === 'USD' ? `$${s}` : `${s} ر.س`;
+  };
 
   /**
    * إحصائيات السعر خلال نافذة زمنية.
@@ -38,7 +45,8 @@
    * @param {string} p.store amazon|noon|aliexpress
    * @param {Date} [p.now]
    */
-  function analyzeDeal({ current, was = null, history = [], store = '', now = new Date() }) {
+  function analyzeDeal({ current, was = null, history = [], store = '', currency = 'SAR', now = new Date() }) {
+    CUR = currency || 'SAR';
     const nowMs = now.getTime();
     const reasons = []; // {level: good|warn|bad|info, text}
     let score = 50;

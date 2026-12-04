@@ -9,6 +9,8 @@ let settings = { ...L.CONFIG.defaults };
 
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', settings.theme || 'auto');
+  L.displayCurrency = settings.displayCurrency;
+  document.querySelectorAll('[data-cur-set]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.curSet === (settings.displayCurrency || 'auto'))));
   document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeSet === (settings.theme || 'auto'))));
 }
 async function saveSettings(patch) {
@@ -22,6 +24,12 @@ async function renderCurrent() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const r = tab ? await send('tab:result', { tabId: tab.id }) : null;
   if (r) {
+    const live = ((await send('items:list')) || []).find((x) => x.key === r.product.key);
+    if (live && live.points && live.points.length) {
+      // نعيد الحكم هنا بنفس السجل، عشان الأرقام داخل الأسباب تتبع العملة المختارة
+      r.deal = L.analyzeDeal({ current: r.product.price, was: r.product.was, history: live.points, store: live.store, currency: r.product.currency });
+      r.item = live;
+    }
     const v = L.VERDICT_LABELS[r.deal.verdict];
     const main = r.deal.reasons.find((x) => x.level === 'bad') || r.deal.reasons.find((x) => x.level === 'good') || r.deal.reasons[0];
     const p = r.product;
@@ -36,12 +44,10 @@ async function renderCurrent() {
           <div class="hero-store" dir="auto">${esc(p.storeName)}</div>
         </div>
       </div>
-      ${sparkline(pts)}
+      ${sparkline(pts, p.currency)}
       ${main ? `<p class="reason">${esc(main.text)}</p>` : ''}
       <div id="watchbox"></div>
     </section>`;
-    // نقرأ حالة المراقبة من التخزين (نسخة التبويب ممكن تكون قديمة)
-    const live = ((await send('items:list')) || []).find((x) => x.key === p.key);
     renderWatch(p.key, Boolean(live ? live.watch : r.item && r.item.watch));
     return;
   }
@@ -100,7 +106,7 @@ function renderWatch(key, on) {
 
 /* ---------------- منتجاتي ---------------- */
 /** خط صغير يوضح حركة السعر (يظهر إذا عندنا 3 قراءات وأكثر) */
-function sparkline(points) {
+function sparkline(points, currency = 'SAR') {
   const ps = points.map((x) => x.p).filter((x) => x > 0).slice(-30);
   if (ps.length < 3) return '';
   const W = 300, H = 38, min = Math.min(...ps), max = Math.max(...ps), span = max - min || 1;
@@ -110,7 +116,7 @@ function sparkline(points) {
   return `<div class="spark" aria-label="حركة السعر"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
     <polygon points="0,${H} ${line} ${W},${H}" class="area"/><polyline points="${line}" class="line"/></svg>
     <span class="dot" style="left:calc(${(last[0] / W) * 100}% - 4px);top:${last[1] - 4}px"></span>
-    <div class="spark-legend"><span>أقل ${L.formatMoney(min)}</span><span>أعلى ${L.formatMoney(max)}</span></div></div>`;
+    <div class="spark-legend"><span>أقل ${L.formatMoney(min, currency)}</span><span>أعلى ${L.formatMoney(max, currency)}</span></div></div>`;
 }
 
 async function renderItems() {
@@ -213,6 +219,14 @@ async function renderSettings() {
   settings = (await send('settings:get')) || settings;
   applyTheme();
   document.querySelectorAll('[data-theme-set]').forEach((b) => (b.onclick = () => saveSettings({ theme: b.dataset.themeSet })));
+  document.querySelectorAll('[data-cur-set]').forEach(
+    (b) =>
+      (b.onclick = async () => {
+        await saveSettings({ displayCurrency: b.dataset.curSet });
+        renderCurrent();
+        renderItems();
+      })
+  );
   document.querySelectorAll('input[name=panelMode]').forEach((r) => {
     r.checked = r.value === settings.panelMode;
     r.onchange = () => saveSettings({ panelMode: r.value });
@@ -278,8 +292,10 @@ $('#gear').onclick = () => {
   if (open) renderStores();
 };
 
-renderSettings();
-renderCurrent();
-renderItems();
+// نجيب الإعدادات أول (العملة والمظهر) وبعدين نرسم
+renderSettings().then(() => {
+  renderCurrent();
+  renderItems();
+});
 renderSeason();
 renderDonate();
