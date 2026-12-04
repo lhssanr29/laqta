@@ -28,7 +28,7 @@ const DAY = 864e5;
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
       // STORE_SHOTS=1: بدون كوبون تجريبي (لصور المتجر)
-      body: JSON.stringify({ coupons: process.env.STORE_SHOTS ? [] : [{ store: 'amazon', code: 'TESTCODE', title_ar: 'كوبون تجريبي للاختبار فقط', verified_at: '2026-12-01' }] }),
+      body: JSON.stringify({ coupons: process.env.STORE_SHOTS ? [] : [{ store: 'amazon', code: 'TESTCODE', title_ar: 'كوبون تجريبي للاختبار فقط', verified_at: new Date().toISOString().slice(0, 10) }] }),
     })
   );
 
@@ -119,6 +119,11 @@ const DAY = 864e5;
   const custom = await sw.evaluate(async () => (await handlers['stores:list']()).custom.map((c) => c.origin));
   assert.deepEqual(custom, [], 'core origins must not appear as removable custom sites');
   assert.match(text, /لا تستعجل/);
+  // عروض الدفع وكوبون المتجر من الصفحة، بدون أسطر التقسيط
+  assert.match(text, /الراجحي/);
+  assert.match(text, /للطلبات فوق 200/);
+  assert.doesNotMatch(text, /قسّطها/);
+  assert.match(text, /جرّبناه اليوم/);
   // التذكير: بدون صلاحية التنبيهات نطلب تفعيلها
   await page.locator('laqta-panel [data-act="countdown"]').click();
   await page.waitForTimeout(300);

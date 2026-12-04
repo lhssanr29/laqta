@@ -154,7 +154,9 @@
 
       <section>${renderCompare(best)}</section>
 
-      ${coupons.length ? `<section>${coupons.map((c) => `<div class="coupon"><span>كوبون <code>${esc(c.code)}</code> ${esc(c.title_ar || '')}</span><button class="btn small" data-act="copy" data-code="${esc(c.code)}">نسخ</button></div>`).join('')}</section>` : state.coupons ? `<p class="muted small">🎟️ ما عندنا كوبون مؤكد لـ ${esc(state.product.storeName)} حالياً.</p>` : ''}
+      ${renderOffers()}
+
+      ${coupons.length ? `<section>${coupons.map(renderCoupon).join('')}</section>` : state.coupons ? `<p class="muted small">🎟️ ما عندنا كوبون مؤكد لـ ${esc(state.product.storeName)} حالياً.</p>` : ''}
 
       ${revWarn ? `<section class="rev">⭐ ${esc(revWarn.text)}</section>` : ''}
 
@@ -176,6 +178,32 @@
 
   // العدد بالعربي: 1 ساعة، 2 ساعتين، 3-10 ساعات، 11+ ساعة
   const arCount = (n, one, two, few) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${one}`);
+
+  /** عروض البطاقات وكوبونات المتجر المكتوبة في الصفحة نفسها */
+  function renderOffers() {
+    const offers = state.offers || [];
+    if (!offers.length) return '';
+    return `<section class="offers">
+      ${offers.map((o) => `<div class="offer">${o.kind === 'card' ? '💳' : '🏷️'} <span dir="auto">${esc(o.text)}</span></div>`).join('')}
+      <p class="muted small">مكتوبة في صفحة المتجر. تأكد من الشروط قبل الدفع.</p></section>`;
+  }
+
+  function daysAgo(dateStr) {
+    const d = Math.floor((Date.now() - Date.parse(dateStr)) / 864e5);
+    return d <= 0 ? 'اليوم' : d === 1 ? 'أمس' : d === 2 ? 'قبل يومين' : `قبل ${d} ${d <= 10 ? 'أيام' : 'يوم'}`;
+  }
+
+  function renderCoupon(c) {
+    const meta = [
+      c.min_order ? `للطلبات فوق ${money(c.min_order)}` : '',
+      c.expires ? `ينتهي ${esc(c.expires)}` : '',
+      c.verified_at ? `جرّبناه ${daysAgo(c.verified_at)}` : '',
+    ].filter(Boolean).join(' · ');
+    return `<div class="coupon">
+      <span>🎟️ <code>${esc(c.code)}</code> ${esc(c.title_ar || '')}${c.affiliate ? ' <span title="كود عمولة: تاخذ نفس الخصم، ولقطة تاخذ عمولة صغيرة من المتجر">🔗</span>' : ''}
+        ${meta ? `<br><small class="muted">${meta}</small>` : ''}</span>
+      <button class="btn small" data-act="copy" data-code="${esc(c.code)}">نسخ</button></div>`;
+  }
 
   function timeLeft(ms) {
     const min = Math.max(1, Math.round(ms / 60e3));
@@ -351,6 +379,7 @@
     const p = state.product;
     if (!p) return;
     const endsAt = L.dealEndsAt(document);
+    state.offers = L.pageOffers(document);
     const info = await send('deadline:seen', { key: p.key, endsAt });
     if (state.product !== p) return;
     state.deadline = info;

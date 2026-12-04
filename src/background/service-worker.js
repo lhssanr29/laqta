@@ -233,7 +233,7 @@ function decorate(data, settings) {
 
 async function getCoupons(storeId) {
   const { couponsCache } = await chrome.storage.local.get('couponsCache');
-  let list = couponsCache && Date.now() - couponsCache.t < 12 * 60 * 60 * 1000 ? couponsCache.list : null;
+  let list = couponsCache && Date.now() - couponsCache.t < 6 * 60 * 60 * 1000 ? couponsCache.list : null;
   if (!list) {
     try {
       // ملف بيانات JSON فقط (ليس كوداً) — raw.githubusercontent يسمح بـ CORS بدون صلاحيات إضافية
@@ -244,7 +244,16 @@ async function getCoupons(storeId) {
       const res = await fetch(chrome.runtime.getURL('data/coupons.json'));
       list = (await res.json()).coupons || [];
     }
-    list = list.filter((c) => c && typeof c.code === 'string' && typeof c.store === 'string');
+    // نقبل بس كوبونات شكلها سليم ومجرّبة خلال آخر 45 يوم
+    list = list.filter(
+      (c) =>
+        c &&
+        typeof c.store === 'string' &&
+        typeof c.code === 'string' &&
+        /^[A-Za-z0-9_-]{2,30}$/.test(c.code) &&
+        typeof c.verified_at === 'string' &&
+        Date.now() - Date.parse(c.verified_at) < 45 * 864e5
+    );
     await chrome.storage.local.set({ couponsCache: { t: Date.now(), list } });
   }
   const today = new Date().toISOString().slice(0, 10);

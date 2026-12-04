@@ -371,6 +371,35 @@
    * طريقة عامة: نمر على روابط المنتجات، نصعد للبطاقة الحاوية، ونقرأ العنوان والسعر.
    * تعمل مع أمازون ونون وعلي إكسبريس دون الاعتماد على classes متغيرة.
    */
+  /* ---------- عروض الدفع وكوبونات المتجر المكتوبة في الصفحة ---------- */
+  const PAY_RE = /(بطاق|card|بنك|bank|مدى|mada|الراجحي|الأهلي|الإنماء|الرياض|البلاد|الفرنسي|ساب|stc\s?pay|apple\s?pay|تابي|tabby|تمارا|tamara|كاش\s?باك|cashback|استرداد نقدي)/i;
+  const SAVE_RE = /(خصم|off\b|وفّر|وفر|استرداد|كاش\s?باك|cashback|\d\s*%)/i;
+  const INSTALL_RE = /(قسط|دفعات|installment|بدون فوائد|interest)/i;
+  const THRESHOLD_RE = /(off\s*over|orders?\s*over|min\.?\s*spend|فوق|للطلبات|عند\s*(?:ال)?شراء|عند\s*الطلب|بقيمة)/i;
+
+  /** يجمع عروض البطاقات وكوبونات المتجر المكتوبة في صفحة المنتج (نصوص المتجر نفسه، بدون تخمين). */
+  function pageOffers(doc) {
+    const body = doc.body;
+    if (!body) return [];
+    const lines = (body.innerText || '').slice(0, 150000).split('\n');
+    const out = [];
+    const seen = new Set();
+    for (let raw of lines) {
+      const t = raw.replace(/\s+/g, ' ').trim();
+      if (t.length < 8 || t.length > 140 || !/\d/.test(t) || !SAVE_RE.test(t)) continue;
+      let kind = null;
+      if (PAY_RE.test(t) && !(INSTALL_RE.test(t) && !/(خصم|off\b|كاش|cashback|استرداد)/i.test(t))) kind = 'card';
+      else if (THRESHOLD_RE.test(t) && (t.match(/\d+(?:[.,]\d+)?/g) || []).length >= 2) kind = 'store';
+      if (!kind) continue;
+      const key = t.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ kind, text: t });
+      if (out.length >= 3) break;
+    }
+    return out;
+  }
+
   /* ---------- متى ينتهي العرض؟ ---------- */
   const DEAL_END_RE = [
     // "ينتهي خلال 05:12:30" / "Ends in 05:12:30" / "ينتهي العرض بعد 1 يوم 02:10:00"
@@ -581,6 +610,6 @@
     return results;
   }
 
-  Object.assign(L, { dealEndsAt, STORES, storeForUrl, productIdFromUrl, extractProduct, extractSearchResults, jsonLdProduct, isAccessoryOf, isProductLike, genericStore });
+  Object.assign(L, { pageOffers, dealEndsAt, STORES, storeForUrl, productIdFromUrl, extractProduct, extractSearchResults, jsonLdProduct, isAccessoryOf, isProductLike, genericStore });
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

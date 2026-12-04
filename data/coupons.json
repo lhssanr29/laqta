@@ -1,6 +1,16 @@
 {
   "version": 1,
   "updated": "2026-12-04",
-  "_readme": "قائمة كوبونات مجتمعية. كل كوبون يُضاف عبر Pull Request مع مصدر يثبت صحته. لا تضف كوبونات غير مجربة. الحقول: store (amazon|noon|aliexpress), code, title_ar, min_order, expires (YYYY-MM-DD), source (رابط الإعلان الرسمي), verified_at (YYYY-MM-DD).",
-  "coupons": []
+  "_readme": "كوبونات مجرّبة فقط. لقطة تعرض الكوبون بس إذا verified_at خلال آخر 45 يوم وما انتهى. الحقول: store (amazon|noon|aliexpress|jarir|extra|أو id متجر سعودي)، code (حروف وأرقام)، title_ar، min_order (اختياري)، expires (YYYY-MM-DD اختياري)، verified_at (YYYY-MM-DD إلزامي)، source (رابط الإعلان)، affiliate (true إذا الكود كود عمولة لقطة).",
+  "coupons": [],
+  "example": {
+    "store": "noon",
+    "code": "LAQTA10",
+    "title_ar": "خصم 10% على أول طلب",
+    "min_order": 100,
+    "expires": "2027-01-31",
+    "verified_at": "2026-12-04",
+    "source": "https://...",
+    "affiliate": true
+  }
 }
