@@ -24,14 +24,25 @@ async function renderCurrent() {
   if (r) {
     const v = L.VERDICT_LABELS[r.deal.verdict];
     const main = r.deal.reasons.find((x) => x.level === 'bad') || r.deal.reasons.find((x) => x.level === 'good') || r.deal.reasons[0];
-    box.innerHTML = `<div class="card" style="--v:${v.color}">
-      <div class="v">${v.emoji} ${esc(v.text)}</div>
-      <p>${esc(main ? main.text : '')}</p>
-      <p class="muted" dir="auto">${esc(r.product.storeName)} · ${L.formatMoney(r.product.price, r.product.currency)}</p>
-      <div id="watchbox"></div></div>`;
+    const p = r.product;
+    const pts = (r.item && r.item.points) || [];
+    const was = p.was && p.was > p.price ? `<s>${L.formatMoney(p.was, p.currency)}</s>` : '';
+    box.innerHTML = `<section class="hero" style="--v:${v.color}">
+      <div class="hero-top">
+        ${r.item && r.item.image ? `<img src="${esc(r.item.image)}" alt="" referrerpolicy="no-referrer">` : ''}
+        <div class="hero-info">
+          <span class="pill">${v.emoji} ${esc(v.text)}</span>
+          <div class="hero-price">${L.formatMoney(p.price, p.currency)} ${was}</div>
+          <div class="hero-store" dir="auto">${esc(p.storeName)}</div>
+        </div>
+      </div>
+      ${sparkline(pts)}
+      ${main ? `<p class="reason">${esc(main.text)}</p>` : ''}
+      <div id="watchbox"></div>
+    </section>`;
     // نقرأ حالة المراقبة من التخزين (نسخة التبويب ممكن تكون قديمة)
-    const live = ((await send('items:list')) || []).find((x) => x.key === r.product.key);
-    renderWatch(r.product.key, Boolean(live ? live.watch : r.item && r.item.watch));
+    const live = ((await send('items:list')) || []).find((x) => x.key === p.key);
+    renderWatch(p.key, Boolean(live ? live.watch : r.item && r.item.watch));
     return;
   }
   // صفحة في موقع ما فعّلناه: نعرض زر "شغّل لقطة هنا"
@@ -88,11 +99,29 @@ function renderWatch(key, on) {
 }
 
 /* ---------------- منتجاتي ---------------- */
+/** خط صغير يوضح حركة السعر (يظهر إذا عندنا 3 قراءات وأكثر) */
+function sparkline(points) {
+  const ps = points.map((x) => x.p).filter((x) => x > 0).slice(-30);
+  if (ps.length < 3) return '';
+  const W = 300, H = 38, min = Math.min(...ps), max = Math.max(...ps), span = max - min || 1;
+  const xy = ps.map((v, i) => [((i / (ps.length - 1)) * W).toFixed(1), (H - 4 - ((v - min) / span) * (H - 8)).toFixed(1)]);
+  const line = xy.map((q) => q.join(',')).join(' ');
+  const last = xy[xy.length - 1];
+  return `<div class="spark" aria-label="حركة السعر"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <polygon points="0,${H} ${line} ${W},${H}" class="area"/><polyline points="${line}" class="line"/></svg>
+    <span class="dot" style="left:calc(${(last[0] / W) * 100}% - 4px);top:${last[1] - 4}px"></span>
+    <div class="spark-legend"><span>أقل ${L.formatMoney(min)}</span><span>أعلى ${L.formatMoney(max)}</span></div></div>`;
+}
+
 async function renderItems() {
   const items = (await send('items:list')) || [];
   const box = $('#items');
+  $('#count').textContent = items.length ? items.length : '';
   if (!items.length) {
-    box.innerHTML = '<p class="empty-state">افتح أي منتج في أمازون أو نون أو علي إكسبريس، وبيطلع هنا مع سجل سعره.</p>';
+    box.innerHTML = `<div class="empty"><div class="empty-ic">🔍</div>
+      <b>ما فيه منتجات للحين</b>
+      <p>افتح صفحة أي منتج، ولقطة تبدأ تسجّل سعره بنفسها.</p>
+      <div class="chips"><span>أمازون</span><span>نون</span><span>علي إكسبريس</span><span>جرير</span><span>إكسترا</span></div></div>`;
     return;
   }
   box.innerHTML = items
@@ -100,19 +129,23 @@ async function renderItems() {
     .map((it) => {
       const prices = it.points.map((p) => p.p);
       const cur = prices[prices.length - 1];
-      const low = prices.length > 1 && cur <= Math.min(...prices);
+      const first = prices[0];
+      const low = prices.length > 1 && cur <= Math.min(...prices) && cur < Math.max(...prices);
       const store = (L.STORES[it.store] && L.STORES[it.store].name) || it.storeName || it.store || '';
-      return `<div class="item">
-        ${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
-        <div class="t"><a href="#" data-open="${esc(it.key)}" title="${esc(it.title)}" dir="auto">${it.watch ? '🔔 ' : ''}${it.remind && it.remind.at > Date.now() ? '⏰ ' : ''}${esc(it.title)}</a>
-          <span class="store">${esc(store)}</span> · ${low ? '<span class="low">أرخص سعر شفناه 👌</span>' : `<span class="muted">${it.points.length} قراءة</span>`}</div>
-        <div class="p">${L.formatMoney(cur, it.currency)}</div>
+      const pct = first ? Math.round(((cur - first) / first) * 100) : 0;
+      const trend = pct <= -1 ? `<span class="tr down">↓ ${Math.abs(pct)}%</span>` : pct >= 1 ? `<span class="tr up">↑ ${pct}%</span>` : '';
+      const tags = `${it.watch ? '<span class="tag" title="نراقب سعره">🔔</span>' : ''}${it.remind && it.remind.at > Date.now() ? '<span class="tag" title="تذكير بنهاية العرض">⏰</span>' : ''}`;
+      return `<div class="item" data-open="${esc(it.key)}" role="link" tabindex="0" title="${esc(it.title)}">
+        <div class="thumb">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '🛍️'}</div>
+        <div class="t"><div class="name" dir="auto">${esc(it.title)}</div>
+          <div class="meta"><span class="store">${esc(store)}</span>${low ? '<span class="low">أرخص سعر 👌</span>' : ''}${tags}</div></div>
+        <div class="p">${L.formatMoney(cur, it.currency)}${trend}</div>
         <button class="x" data-del="${esc(it.key)}" aria-label="حذف">×</button></div>`;
     })
     .join('');
   box.onclick = async (e) => {
-    const open = e.target.closest('[data-open]');
     const del = e.target.closest('[data-del]');
+    const open = !del && e.target.closest('[data-open]');
     if (open) {
       e.preventDefault();
       const it = items.find((x) => x.key === open.dataset.open);
@@ -121,6 +154,9 @@ async function renderItems() {
       await send('item:delete', { key: del.dataset.del });
       renderItems();
     }
+  };
+  box.onkeydown = (e) => {
+    if (e.key === 'Enter' && e.target.matches('[data-open]')) e.target.click();
   };
 }
 
