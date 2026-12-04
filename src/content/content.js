@@ -63,7 +63,7 @@
 
   /* ---------------- الرسم البياني (SVG بدون مكتبات) ---------------- */
   function chart(points) {
-    if (!points || points.length < 2) return `<p class="empty">الرسم البياني يظهر بعد قراءتين للسعر على الأقل.</p>`;
+    if (!points || points.length < 2) return '';
     const W = 340, H = 118, P = 8, B = 14; // B: مساحة التواريخ أسفل الرسم
     const ts = points.map((p) => p.t), ps = points.map((p) => p.p);
     const t0 = Math.min(...ts), t1 = Math.max(...ts) || t0 + 1;
@@ -159,10 +159,12 @@
 
       ${renderDeadline(r)}
 
-      <section>
-        ${r ? chart(r.item.points) : ''}
-        ${stats ? `<div class="nums"><span>أرخص <b>${money(stats.min)}</b></span><span>المعتاد <b>${money(stats.median)}</b></span><span>أغلى <b>${money(stats.max)}</b></span></div>` : ''}
-      </section>
+      ${
+        // الرسم والأرقام يطلعون بس من قراءتين وأكثر، عشان أول زيارة تكون اللوحة أنحف
+        r && r.item.points.length >= 2
+          ? `<section>${chart(r.item.points)}${stats ? `<div class="nums"><span>أرخص <b>${money(stats.min)}</b></span><span>المعتاد <b>${money(stats.median)}</b></span><span>أغلى <b>${money(stats.max)}</b></span></div>` : ''}</section>`
+          : ''
+      }
 
       <section>${renderCompare(best)}</section>
 
