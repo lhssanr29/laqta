@@ -123,7 +123,7 @@ async function renderStores() {
   document.querySelectorAll('[data-store]').forEach((el) => {
     el.onchange = async () => {
       const s = optional.find((x) => x.id === el.dataset.store);
-      const ok = el.checked ? await chrome.permissions.request({ origins: s.origins }) : await chrome.permissions.remove({ origins: s.origins });
+      const ok = await (el.checked ? chrome.permissions.request({ origins: s.origins }) : chrome.permissions.remove({ origins: s.origins })).catch(() => false);
       if (!ok) el.checked = !el.checked;
       await send('stores:sync');
       renderStores();
@@ -131,7 +131,7 @@ async function renderStores() {
   });
   document.querySelectorAll('[data-custom]').forEach((el) => {
     el.onchange = async () => {
-      await chrome.permissions.remove({ origins: [el.dataset.custom] });
+      await chrome.permissions.remove({ origins: [el.dataset.custom] }).catch(() => {});
       await send('stores:sync');
       renderStores();
     };

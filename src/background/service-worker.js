@@ -111,7 +111,9 @@ async function enabledStores() {
   return out;
 }
 
-const CORE_ORIGINS = chrome.runtime.getManifest().host_permissions;
+const MANIFEST = chrome.runtime.getManifest();
+// الصلاحيات الأساسية: host_permissions + مواقع content_scripts (كروم يحسبها كلها "مطلوبة" وما تنشال)
+const CORE_ORIGINS = [...MANIFEST.host_permissions, ...MANIFEST.content_scripts.flatMap((c) => c.matches)];
 
 /** المواقع الإضافية اللي وافق عليها المستخدم (جرير، إكسترا، المتاجر السعودية، أو أي موقع فعّله). */
 async function grantedExtraOrigins() {

@@ -115,6 +115,9 @@ const DAY = 864e5;
     return it.points.map((p) => p.p);
   });
   assert.deepEqual(variantPts, [102.33]);
+  // المتاجر الأساسية (نون وغيرها) ما تطلع كـ"مواقع شغّلتها أنت"، لأن كروم ما يسمح بإزالتها
+  const custom = await sw.evaluate(async () => (await handlers['stores:list']()).custom.map((c) => c.origin));
+  assert.deepEqual(custom, [], 'core origins must not appear as removable custom sites');
   assert.match(text, /لا تستعجل/);
   // التذكير: بدون صلاحية التنبيهات نطلب تفعيلها
   await page.locator('laqta-panel [data-act="countdown"]').click();
