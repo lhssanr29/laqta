@@ -94,6 +94,22 @@ const DAY = 864e5;
   assert.match(text, /أرخص عند نون/);
   // لا يوجد tag عمولة مُعد في config.js، فيجب ألا تظهر علامة 🔗
   assert.doesNotMatch(text, /🔗/, 'no affiliate marker when no affiliate is configured');
+  // عداد العرض: يظهر وقت الانتهاء، والخصم وهمي فنقول "لا تستعجل"
+  assert.match(text, /العرض يخلص بعد\s*5 ساعات/);
+  // العداد اللي يخلص ويتجدد = استعجال وهمي
+  const resets = await sw.evaluate(() => {
+    const item = { ends: [] };
+    const t0 = Date.now() - 3 * 864e5;
+    noteDeadline(item, t0 + 3600e3, t0); // عداد ينتهي بعد ساعة
+    noteDeadline(item, t0 + 864e5 + 3600e3, t0 + 864e5); // بعد يوم: عداد جديد
+    return deadlineInfo(item, t0 + 864e5).resets;
+  });
+  assert.equal(resets, 1);
+  assert.match(text, /لا تستعجل/);
+  // التذكير: بدون صلاحية التنبيهات نطلب تفعيلها
+  await page.locator('laqta-panel [data-act="countdown"]').click();
+  await page.waitForTimeout(300);
+  assert.match(await panel.innerText(), /فعّل التنبيهات/);
 
   // 5) زر المظهر ← داكن
   await page.locator('laqta-panel [data-act="theme"]').click(); // light → auto

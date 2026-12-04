@@ -371,6 +371,33 @@
    * طريقة عامة: نمر على روابط المنتجات، نصعد للبطاقة الحاوية، ونقرأ العنوان والسعر.
    * تعمل مع أمازون ونون وعلي إكسبريس دون الاعتماد على classes متغيرة.
    */
+  /* ---------- متى ينتهي العرض؟ ---------- */
+  const DEAL_END_RE = [
+    // "ينتهي خلال 05:12:30" / "Ends in 05:12:30" / "ينتهي العرض بعد 1 يوم 02:10:00"
+    /(?:ينتهي|ينتهى|تنتهي|ends?\s+in|deal\s+ends\s+in|ending\s+in)[^\d\n]{0,20}(?:(\d{1,2})\s*(?:d|days?|يوم|أيام|ايام)\s*)?(\d{1,2}):(\d{2})(?::(\d{2}))?/i,
+    // "ينتهي خلال 3 ساعات" / "Ends in 3 hours"
+    /(?:ينتهي|ينتهى|تنتهي|ends?\s+in|ending\s+in)[^\d\n]{0,20}(\d{1,3})\s*(ساعات|ساعة|hours?|hrs?|أيام|ايام|يوم|days?|دقائق|دقيقة|minutes?|mins?)/i,
+  ];
+
+  /** يرجّع وقت انتهاء العرض (ms) إذا الصفحة فيها عداد واضح، وإلا null. */
+  function dealEndsAt(doc, now = Date.now()) {
+    const body = doc.body;
+    if (!body) return null;
+    const txt = L.normalizeDigits((body.innerText || body.textContent || '').slice(0, 200000));
+    let ms = null;
+    let m = txt.match(DEAL_END_RE[0]);
+    if (m) {
+      ms = ((+(m[1] || 0) * 24 + +m[2]) * 60 + +m[3]) * 60000 + (m[4] ? +m[4] * 1000 : 0);
+    } else if ((m = txt.match(DEAL_END_RE[1]))) {
+      const n = +m[1];
+      const u = m[2].toLowerCase();
+      const unit = /^(ساع|hour|hr)/.test(u) ? 3600e3 : /^(دق|min)/.test(u) ? 60e3 : 86400e3;
+      ms = n * unit;
+    }
+    if (!ms || ms < 60e3 || ms > 30 * 86400e3) return null;
+    return now + ms;
+  }
+
   /* ---------- نتائج البحث من JSON المضمّن في الصفحة ---------- */
   function scriptJsons(doc) {
     const out = [];
@@ -554,6 +581,6 @@
     return results;
   }
 
-  Object.assign(L, { STORES, storeForUrl, productIdFromUrl, extractProduct, extractSearchResults, jsonLdProduct, isAccessoryOf, isProductLike, genericStore });
+  Object.assign(L, { dealEndsAt, STORES, storeForUrl, productIdFromUrl, extractProduct, extractSearchResults, jsonLdProduct, isAccessoryOf, isProductLike, genericStore });
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

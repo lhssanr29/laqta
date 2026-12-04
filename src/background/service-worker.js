@@ -310,9 +310,55 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') });
 });
 chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name.startsWith('laqta-deal|')) deadlineAlarm(a.name.slice('laqta-deal|'.length));
   if (a.name === 'laqta-refresh') refreshWatched();
   if (a.name === 'laqta-prune') prune();
 });
+
+/* ------------------------- مهلة العرض (العداد) ------------------------- */
+
+/** نسجّل وقت انتهاء العرض، ونحسب كم مرة العداد "تجدد" بعد ما خلص. */
+function noteDeadline(item, endsAt, now = Date.now()) {
+  item.ends = item.ends || [];
+  const last = item.ends[item.ends.length - 1];
+  if (!last || Math.abs(last.at - endsAt) > 10 * 60e3) {
+    item.ends.push({ t: now, at: endsAt });
+    if (item.ends.length > 10) item.ends = item.ends.slice(-10);
+  }
+  return deadlineInfo(item, now);
+}
+
+function deadlineInfo(item, now = Date.now()) {
+  const ends = item.ends || [];
+  let resets = 0;
+  for (let i = 1; i < ends.length; i++) {
+    // العداد الأول خلص، وبعدها طلع عداد جديد لنفس المنتج = تجدد
+    if (ends[i - 1].at <= ends[i].t && ends[i].at > ends[i - 1].at + 30 * 60e3) resets++;
+  }
+  const cur = ends.length && ends[ends.length - 1].at > now ? ends[ends.length - 1].at : null;
+  return { endsAt: cur, resets, remind: item.remind && item.remind.at > now ? item.remind : null };
+}
+
+async function deadlineAlarm(key) {
+  const item = await getItem(key);
+  if (!item || !item.remind) return;
+  const left = Math.max(1, Math.round((item.remind.at - Date.now()) / 60e3));
+  const price = item.points.length ? item.points[item.points.length - 1].p : null;
+  const deal = price ? L.analyzeDeal({ current: price, was: item.lastWas, history: item.points, store: item.store }) : null;
+  const fake = deal && (deal.verdict === 'fake' || deal.verdict === 'suspicious');
+  item.remind = null;
+  await saveItem(item);
+  if (!(await chrome.permissions.contains({ permissions: ['notifications'] }))) return;
+  chrome.notifications.create(`laqta|${item.key}|${Date.now()}`, {
+    type: 'basic',
+    iconUrl: chrome.runtime.getURL('icons/icon128.png'),
+    title: '⏰ لقطة: العرض قرّب يخلص',
+    message:
+      `${(item.title || '').slice(0, 70)}\nباقي حوالي ${left < 60 ? `${left} دقيقة` : `${Math.round(left / 60)} ساعة`}` +
+      (price ? ` · آخر سعر شفناه ${L.formatMoney(price, item.currency)}` : '') +
+      (fake ? '\nوترى الخصم مو حقيقي حسب سجل السعر، لا تستعجل.' : ''),
+  });
+}
 
 /* ------------------------- الرسائل ------------------------- */
 
@@ -342,6 +388,35 @@ const handlers = {
     item.watch = { target: target || null, since: Date.now() };
     await saveItem(item);
     return item;
+  },
+  async 'deadline:seen'({ key, endsAt }) {
+    const item = await getItem(key);
+    if (!item) return null;
+    const info = endsAt ? noteDeadline(item, endsAt) : deadlineInfo(item);
+    if (endsAt) await saveItem(item);
+    return info;
+  },
+  async 'deadline:remind'({ key }) {
+    const item = await getItem(key);
+    if (!item) return null;
+    const { endsAt } = deadlineInfo(item);
+    if (!endsAt) return null;
+    if (!(await chrome.permissions.contains({ permissions: ['notifications'] }))) return { needPermission: true };
+    const left = endsAt - Date.now();
+    // نذكّرك قبلها بساعة، أو بربع الوقت الباقي لو العرض قصير
+    const lead = Math.min(60 * 60e3, left / 4);
+    item.remind = { at: endsAt, notifyAt: Math.max(Date.now() + 60e3, endsAt - lead) };
+    await saveItem(item);
+    await chrome.alarms.create(`laqta-deal|${key}`, { when: item.remind.notifyAt });
+    return deadlineInfo(item);
+  },
+  async 'deadline:cancel'({ key }) {
+    const item = await getItem(key);
+    if (!item) return null;
+    item.remind = null;
+    await saveItem(item);
+    await chrome.alarms.clear(`laqta-deal|${key}`);
+    return deadlineInfo(item);
   },
   async 'watch:remove'({ key }) {
     const item = await getItem(key);

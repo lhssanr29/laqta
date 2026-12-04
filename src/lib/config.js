@@ -11,7 +11,7 @@
   const L = (root.Laqta = root.Laqta || {});
 
   L.CONFIG = {
-    version: '0.3.0',
+    version: '0.4.0',
 
     // رابط المستودع على GitHub — غيّره بعد رفع المشروع
     repoUrl: 'https://github.com/lhssanr29/laqta',

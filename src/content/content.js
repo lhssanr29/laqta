@@ -31,7 +31,7 @@
   let shadow = null;
   let settings = { ...L.CONFIG.defaults };
   let dismissed = false;
-  let state = { open: false, product: null, result: null, compare: null, coupons: null };
+  let state = { open: false, product: null, result: null, compare: null, coupons: null, deadline: null };
 
   let mounting = null;
   let cssText = null; // نحمّل التنسيق مرة وحدة فقط
@@ -141,6 +141,8 @@
         ${others.length ? `<details><summary>ليش؟</summary><ul class="reasons">${others.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul></details>` : ''}
       </section>
 
+      ${renderDeadline(r)}
+
       <section>
         ${r ? chart(r.item.points) : ''}
         ${stats ? `<div class="nums"><span>أرخص <b>${money(stats.min)}</b></span><span>المعتاد <b>${money(stats.median)}</b></span><span>أغلى <b>${money(stats.max)}</b></span></div>` : ''}
@@ -166,6 +168,35 @@
     const title = `حكم غلط: ${p.storeName} ${p.id}`;
     const body = `الرابط: ${p.url}\nحكم لقطة: ${r ? L.VERDICT_LABELS[r.deal.verdict].text : '-'}\nالسعر: ${p.price}\n\nوش الصح برأيك؟\n`;
     return `${L.CONFIG.issuesUrl}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  }
+
+  // العدد بالعربي: 1 ساعة، 2 ساعتين، 3-10 ساعات، 11+ ساعة
+  const arCount = (n, one, two, few) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${one}`);
+
+  function timeLeft(ms) {
+    const min = Math.max(1, Math.round(ms / 60e3));
+    if (min < 60) return arCount(min, 'دقيقة', 'دقيقتين', 'دقايق');
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    if (h < 48) return arCount(h, 'ساعة', 'ساعتين', 'ساعات') + (m ? ` و${arCount(m, 'دقيقة', 'دقيقتين', 'دقايق')}` : '');
+    return arCount(Math.round(h / 24), 'يوم', 'يومين', 'أيام');
+  }
+
+  function renderDeadline(r) {
+    const d = state.deadline;
+    if (!d || !d.endsAt) return '';
+    const fake = r && (r.deal.verdict === 'fake' || r.deal.verdict === 'suspicious');
+    const lines = [];
+    if (d.resets) lines.push(`<p class="warn small">⚠️ شفنا عداد هالعرض يخلص ويرجع يتجدد${d.resets > 1 ? ` (${d.resets} مرات)` : ''}. غالباً الاستعجال وهمي.</p>`);
+    else if (fake) lines.push(`<p class="warn small">لا تستعجل: الخصم أصلاً مو حقيقي حسب سجل السعر.</p>`);
+    const btn = d.remind
+      ? `<span class="watching">⏰ بنذكّرك قبل ما يخلص</span><button class="link" data-act="uncountdown">إلغاء</button>`
+      : `<button class="btn wide ghost" data-act="countdown">⏰ ذكّرني قبل ما يخلص العرض</button>`;
+    return `<section class="deadline">
+      <div class="dl">⏳ العرض يخلص بعد <b>${esc(timeLeft(d.endsAt - Date.now()))}</b></div>
+      ${lines.join('')}
+      ${state.needNotify ? `<p class="muted small">فعّل التنبيهات أول: اضغط أيقونة لقطة ← ⚙︎ ← التنبيهات.</p>` : ''}
+      <div class="actions">${btn}</div></section>`;
   }
 
   /** روابط بحث في المتاجر الموثوقة: تشتغل دايماً حتى لو المقارنة التلقائية فشلت. */
@@ -206,6 +237,7 @@
       state.open = true;
       render();
       loadExtras(); // المقارنة والكوبونات لا تعمل إلا عند فتح اللوحة
+      if (!state.deadline || !state.deadline.endsAt) checkDeadline();
     } else if (act === 'close') {
       state.open = false;
       render();
@@ -229,6 +261,18 @@
       extrasFor = null;
       render();
       loadExtras();
+    } else if (act === 'countdown') {
+      const info = await send('deadline:remind', { key: state.product.key });
+      if (info && info.needPermission) state.needNotify = true;
+      else if (info) {
+        state.deadline = info;
+        state.needNotify = false;
+      }
+      render();
+    } else if (act === 'uncountdown') {
+      const info = await send('deadline:cancel', { key: state.product.key });
+      if (info) state.deadline = info;
+      render();
     } else if (act === 'search') {
       // رابط بحث عادي بدون عمولة
       send('outbound:open', { url: el.getAttribute('data-url'), store: el.getAttribute('data-store'), plain: true });
@@ -294,6 +338,18 @@
     if (state.product !== p || !result) return;
     state.result = result;
     settings = { ...settings, ...(result.settings || {}) };
+    render();
+    checkDeadline();
+  }
+
+  /** إذا الصفحة فيها عداد للعرض، نسجّله ونعرضه. */
+  async function checkDeadline() {
+    const p = state.product;
+    if (!p) return;
+    const endsAt = L.dealEndsAt(document);
+    const info = await send('deadline:seen', { key: p.key, endsAt });
+    if (state.product !== p) return;
+    state.deadline = info;
     render();
   }
 

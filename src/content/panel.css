@@ -104,3 +104,7 @@ summary { cursor: pointer; color: var(--accent); font-size: 12.5px; font-weight:
 .root[data-theme="dark"] .verdict { color: color-mix(in srgb, var(--v) 55%, #fff); }
 .search { line-height: 1.9; }
 .search .link { font-size: inherit; }
+.deadline .dl { font-size: 14.5px; }
+.deadline .dl b { color: var(--warn); }
+.deadline .warn { color: var(--warn); margin: 6px 0 0; }
+.deadline .actions { margin-top: 8px; }

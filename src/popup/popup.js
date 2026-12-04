@@ -69,7 +69,7 @@ async function renderItems() {
       const low = prices.length > 1 && cur <= Math.min(...prices);
       return `<div class="item">
         ${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
-        <div class="t"><a href="#" data-open="${esc(it.key)}" title="${esc(it.title)}" dir="auto">${it.watch ? '🔔 ' : ''}${esc(it.title)}</a>
+        <div class="t"><a href="#" data-open="${esc(it.key)}" title="${esc(it.title)}" dir="auto">${it.watch ? '🔔 ' : ''}${it.remind && it.remind.at > Date.now() ? '⏰ ' : ''}${esc(it.title)}</a>
           ${low ? '<span class="low">أرخص سعر شفناه 👌</span>' : `<span class="muted">${it.points.length} قراءة</span>`}</div>
         <div class="p">${L.formatMoney(cur, it.currency)}</div>
         <button class="x" data-del="${esc(it.key)}" aria-label="حذف">×</button></div>`;
