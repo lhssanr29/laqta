@@ -39,12 +39,16 @@
     defaults: {
       theme: 'auto', // auto | light | dark
       displayCurrency: 'auto', // auto: عملة المتجر | SAR | USD
+      textSize: 'md', // sm | md | lg | xl — حجم الخط والأرقام في النافذة واللوحة
+      guideSeen: false, // شاف شرح الأحكام؟ (عشان نوقف تنبيه "أول مرة؟")
       panelMode: 'quiet', // pill: زر صغير | quiet: يظهر فقط عند صفقة مميزة أو خصم مشبوه | off: أيقونة الشريط فقط
       compareEnabled: true,
       notifyEnabled: true,
       affiliateEnabled: false, // لا عمولة إلا بموافقة صريحة
       onboarded: false,
     },
+
+    textSizes: { sm: 0.9, md: 1, lg: 1.15, xl: 1.3 },
 
     issuesUrl: 'https://github.com/lhssanr29/laqta/issues/new',
 

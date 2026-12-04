@@ -24,3 +24,11 @@ document.getElementById('stores').onclick = async () => {
 send('settings:get').then((s) => {
   if (s) document.documentElement.setAttribute('data-theme', s.theme || 'auto');
 });
+
+// الأحكام من البداية، عشان المستخدم يعرف وش يعني كل واحد
+{
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  document.getElementById('legend').innerHTML = Object.values(window.Laqta.VERDICT_LABELS)
+    .map((v) => `<div class="lg" style="--v:${v.color}"><span class="pill">${v.emoji} ${esc(v.text)}</span><p>${esc(v.line)}</p></div>`)
+    .join('');
+}

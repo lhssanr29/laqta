@@ -9,16 +9,29 @@
   <header>
     <img src="../../icons/icon48.png" alt="" width="30" height="30">
     <div class="brand grow"><strong>لقطة</strong><span>تراقب الأسعار عنك</span></div>
+    <button class="icon-btn" id="guideBtn" aria-label="وش تعني أحكام لقطة؟" title="وش تعني أحكام لقطة؟">؟</button>
     <button class="icon-btn" id="gear" aria-label="الإعدادات" aria-expanded="false">⚙︎</button>
   </header>
 
   <main id="home">
+    <div id="tip"></div>
     <div id="current"></div>
     <h2 class="sec">منتجاتي <span id="count"></span></h2>
     <div id="items"></div>
   </main>
 
+  <main id="guide" hidden>
+    <h2>أحكام لقطة</h2>
+    <p class="muted">لقطة تحكم على السعر من سجل الأسعار اللي سجّلته بنفسها، مو من كلام المتجر.</p>
+    <div id="legend"></div>
+  </main>
+
   <main id="settings" hidden>
+    <h2>حجم الخط والأرقام</h2>
+    <div class="seg sizes" role="radiogroup" aria-label="حجم الخط">
+      <button data-size-set="sm" style="font-size:12px">أ</button><button data-size-set="md" style="font-size:14px">أ</button><button data-size-set="lg" style="font-size:16.5px">أ</button><button data-size-set="xl" style="font-size:19px">أ</button>
+    </div>
+
     <h2>المظهر</h2>
     <div class="seg" role="radiogroup" aria-label="المظهر">
       <button data-theme-set="auto">تلقائي</button><button data-theme-set="light">فاتح</button><button data-theme-set="dark">داكن</button>
@@ -49,7 +62,7 @@
     </div>
     <p class="muted" id="usage"></p>
 
-    <details class="legend-box"><summary>وش تعني أحكام لقطة؟</summary><div id="legend"></div></details>
+    <p><a href="#" id="guideLink">وش تعني أحكام لقطة؟</a></p>
   </main>
 
   <footer class="muted"><span id="season"></span><span id="donate"></span></footer>

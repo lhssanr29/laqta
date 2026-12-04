@@ -121,6 +121,10 @@
     if (!shadow) return mount().then(render);
     const root = shadow.querySelector('.root');
     root.setAttribute('data-theme', settings.theme || 'auto');
+    // حجم الخط اللي اختاره المستخدم (والطول نقسمه على نفس النسبة عشان اللوحة ما تطلع برا الشاشة)
+    const z = (L.CONFIG.textSizes || {})[settings.textSize || 'md'] || 1;
+    root.style.zoom = z;
+    root.style.setProperty('--z', z);
     const { product: p, result: r } = state;
     const v = r ? L.VERDICT_LABELS[r.deal.verdict] : { text: 'لحظة…', short: '…', emoji: '', color: '#5f6368' };
 

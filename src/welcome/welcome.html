@@ -14,6 +14,8 @@
   .promise li::before { content:"✓ "; color:var(--good); font-weight:800; }
   .choice { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
   .done { color:var(--good); font-weight:700; }
+  .lg { padding:10px 0; border-bottom:1px solid var(--line); } .lg:last-child { border-bottom:0; }
+  .lg p { margin:4px 0 0; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -27,6 +29,12 @@
       <li>ما نلمس أي رابط أو زر في المتاجر.</li>
       <li>خفيفة، وما تشتغل إلا في صفحة المنتج.</li>
     </ul>
+  </div>
+
+  <div class="card" id="verdicts">
+    <h2>أحكام لقطة 👀</h2>
+    <p class="muted">لما تفتح منتج، لقطة تعطيك واحد من هذي الأحكام. تحكم من سجل الأسعار اللي سجّلته بنفسها، مو من كلام المتجر.</p>
+    <div id="legend"></div>
   </div>
 
   <div class="card">
@@ -46,12 +54,13 @@
     <p id="affDone" class="done" hidden></p>
   </div>
 
-  <p>خلاص! افتح أي منتج وبيطلع لك زر <strong>لقطة</strong> الصغير تحت الصفحة. والإعدادات من أيقونة لقطة فوق.</p>
+  <p>خلاص! افتح أي منتج، وإذا فيه شي مهم (خصم وهمي أو سعر لقطة) بيطلع لك زر <strong>لقطة</strong> الصغير. وتقدر تشوف الحكم دايماً من أيقونة لقطة فوق، وتكبّر الخط أو تصغّره من ⚙︎.</p>
 
   <script src="../lib/stores-sa.js"></script>
   <script src="../lib/util.js"></script>
   <script src="../lib/extractors.js"></script>
   <script src="../lib/config.js"></script>
+  <script src="../lib/analysis.js"></script>
   <script src="welcome.js"></script>
 </body>
 </html>

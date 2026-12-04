@@ -30,7 +30,7 @@
 .pill .dot { width: 10px; height: 10px; border-radius: 50%; }
 .logo { font-weight: 800; letter-spacing: -.2px; }
 .panel {
-  width: 370px; max-height: min(78vh, 680px); overflow: auto; background: var(--bg);
+  width: 370px; max-height: calc(min(78vh, 680px) / var(--z, 1)); overflow: auto; background: var(--bg);
   border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.18);
 }
 .head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 1; }

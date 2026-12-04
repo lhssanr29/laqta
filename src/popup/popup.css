@@ -157,3 +157,12 @@ footer {
 .drop b { color: var(--good); font-weight: 800; }
 .drop span { color: var(--muted); font-size: 12px; margin-inline-start: 4px; }
 .note { margin: 10px 0 0; font-size: 12.5px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--v) 10%, var(--surface)); }
+
+/* تنبيه أول مرة + الأحكام + حجم الخط */
+.tip { display:flex; align-items:center; gap:6px; padding:8px 10px; margin-bottom:10px; border-radius:12px; font-size:12.5px;
+  background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+.tip a { font-weight:700; flex:1; }
+.x-tip { background:none; border:0; color:var(--muted); cursor:pointer; font-size:15px; line-height:1; padding:2px 4px; }
+#guide .lg { padding:10px 0; }
+.seg.sizes button { line-height:1.4; font-weight:700; }
+header .icon-btn + .icon-btn { margin-inline-start:-2px; }
