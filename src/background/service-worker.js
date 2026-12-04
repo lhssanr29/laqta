@@ -460,6 +460,14 @@ const handlers = {
     await setTabResult(sender.tab && sender.tab.id, payload);
     return { item, deal, reviews, settings };
   },
+  async 'tab:offers'({ offers }, sender) {
+    const id = sender.tab && sender.tab.id;
+    if (id == null) return false;
+    const k = `tab:${id}`;
+    const cur = (await chrome.storage.session.get(k))[k];
+    if (cur) await chrome.storage.session.set({ [k]: { ...cur, offers: (offers || []).slice(0, 3) } }).catch(() => {});
+    return true;
+  },
   'tab:result': async ({ tabId }) => (await chrome.storage.session.get(`tab:${tabId}`))[`tab:${tabId}`] || null,
   compare: ({ product }) => compare(product),
   'coupons:get': ({ store }) => getCoupons(store),

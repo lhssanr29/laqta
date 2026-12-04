@@ -398,6 +398,7 @@
     if (!p) return;
     const endsAt = L.dealEndsAt(document);
     state.offers = L.pageOffers(document);
+    send('tab:offers', { offers: state.offers });
     const info = await send('deadline:seen', { key: p.key, endsAt });
     if (state.product !== p) return;
     state.deadline = info;

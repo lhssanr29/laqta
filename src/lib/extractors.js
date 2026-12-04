@@ -372,7 +372,7 @@
    * تعمل مع أمازون ونون وعلي إكسبريس دون الاعتماد على classes متغيرة.
    */
   /* ---------- عروض الدفع وكوبونات المتجر المكتوبة في الصفحة ---------- */
-  const PAY_RE = /(بطاق|card|بنك|bank|مدى|mada|الراجحي|الأهلي|الإنماء|الرياض|البلاد|الفرنسي|ساب|stc\s?pay|apple\s?pay|تابي|tabby|تمارا|tamara|كاش\s?باك|cashback|استرداد نقدي)/i;
+  const PAY_RE = /(بطاق|card|بنك|bank|مدى|mada|الراجحي|alrajhi|الأهلي|snb|الإنماء|alinma|الرياض|riyad|البلاد|albilad|الجزيرة|aljazira|الفرنسي|ساب|sab\b|العربي الوطني|anb\b|الاستثمار|saib|ميم|meem|الخليج الدولي|gib\b|d360|stc\s?(?:pay|bank)|urpay|barq|apple\s?pay|تابي|tabby|تمارا|tamara|كاش\s?باك|cashback|استرداد نقدي)/i;
   const SAVE_RE = /(خصم|off\b|وفّر|وفر|استرداد|كاش\s?باك|cashback|\d\s*%)/i;
   const INSTALL_RE = /(قسط|دفعات|installment|بدون فوائد|interest)/i;
   const THRESHOLD_RE = /(off\s*over|orders?\s*over|min\.?\s*spend|فوق|للطلبات|عند\s*(?:ال)?شراء|عند\s*الطلب|بقيمة)/i;
@@ -386,7 +386,7 @@
     const seen = new Set();
     for (let raw of lines) {
       const t = raw.replace(/\s+/g, ' ').trim();
-      if (t.length < 8 || t.length > 140 || !/\d/.test(t) || !SAVE_RE.test(t)) continue;
+      if (t.length < 8 || t.length > 180 || !/\d/.test(t) || !SAVE_RE.test(t)) continue;
       let kind = null;
       if (PAY_RE.test(t) && !(INSTALL_RE.test(t) && !/(خصم|off\b|كاش|cashback|استرداد)/i.test(t))) kind = 'card';
       else if (THRESHOLD_RE.test(t) && (t.match(/\d+(?:[.,]\d+)?/g) || []).length >= 2) kind = 'store';

@@ -164,3 +164,8 @@ footer {
 .guide-link { margin:14px 0 0; font-size:12.5px; }
 .more { margin-top:18px; border-top:1px solid var(--line); padding-top:10px; }
 .more > summary { cursor:pointer; color:var(--muted); font-size:13px; font-weight:600; }
+
+/* عروض الصفحة تحت بطاقة المنتج */
+.offers { margin-top:10px; }
+.offers .offer { display:flex; gap:8px; align-items:flex-start; padding:8px 10px; border-radius:10px; background:var(--surface); border:1px solid var(--line); font-size:12.5px; line-height:1.5; }
+.offers > p { margin:4px 2px 8px; }

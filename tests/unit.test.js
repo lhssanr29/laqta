@@ -172,3 +172,11 @@ test('منتج جديد مع خصم مكتوب: نعرضه بدون ما نحك�
   // بدون خصم مكتوب: ما نضيف شي
   assert.equal(L.verdictExtra(L.analyzeDeal({ current: 299, history: [], now: QUIET }), 'SAR'), null);
 });
+
+test('عروض بطاقات ميم وبنوك سعودية ثانية بالإنجليزي', () => {
+  require('../src/lib/extractors.js');
+  const o = L.pageOffers({ body: { innerText: 'Savings\n20% max 150 GIB meem Credit Cards. Enter code MEEM20 at checkout.\nDiscount by Amazon. Terms' } });
+  assert.equal(o.length, 1);
+  assert.equal(o[0].kind, 'card');
+  assert.match(o[0].text, /MEEM20/);
+});

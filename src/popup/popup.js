@@ -52,7 +52,8 @@ async function renderCurrent() {
       <p class="reason">${esc(v.line)}</p>
       ${extraHtml(L.verdictExtra(r.deal, p.currency))}
       <div id="watchbox"></div>
-    </section>`;
+    </section>
+    ${offersHtml(r.offers)}`;
     renderWatch(p.key, Boolean(live ? live.watch : r.item && r.item.watch));
     return;
   }
@@ -78,6 +79,17 @@ async function renderCurrent() {
     return;
   }
   box.innerHTML = '';
+}
+
+/** عروض البطاقات وكوبونات المتجر المكتوبة في الصفحة، مع إخلاء المسؤولية */
+function offersHtml(offers) {
+  if (!offers || !offers.length) return '';
+  const row = (o) => `<div class="offer">${o.kind === 'card' ? '💳' : '🏷️'} <span dir="auto">${esc(o.text)}</span></div>`;
+  const cards = offers.filter((o) => o.kind === 'card');
+  const store = offers.filter((o) => o.kind !== 'card');
+  return `<section class="offers">
+    ${cards.length ? `${cards.map(row).join('')}<p class="muted small">عروض البنوك غالباً لها حد أقصى للخصم، وممكن تستثني منتجات (مثل أبل). تأكد من شروط البنك قبل الدفع.</p>` : ''}
+    ${store.length ? `${store.map(row).join('')}<p class="muted small">مكتوبة في صفحة المتجر. تأكد من الشروط قبل الدفع.</p>` : ''}</section>`;
 }
 
 /** كان/صار ومن متى، أو تنويه قصير */
