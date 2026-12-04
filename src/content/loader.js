@@ -36,7 +36,7 @@
     if (isProduct) {
       requested = true;
       try {
-        chrome.runtime.sendMessage({ type: 'inject' });
+        chrome.runtime.sendMessage({ type: 'inject' }).catch(() => {});
       } catch (_) {
         /* تم تحديث الإضافة؛ يلزم تحديث الصفحة */
       }

@@ -2,7 +2,8 @@
 const L = window.Laqta;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const send = (type, payload = {}) => chrome.runtime.sendMessage({ type, ...payload }).then((r) => (r && r.ok ? r.data : null));
+const send = (type, payload = {}) =>
+  chrome.runtime.sendMessage({ type, ...payload }).then((r) => (r && r.ok ? r.data : null)).catch(() => null);
 
 let settings = { ...L.CONFIG.defaults };
 

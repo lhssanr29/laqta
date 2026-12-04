@@ -1,5 +1,6 @@
 /* لقطة — صفحة الترحيب: الموافقة على العمولة اختيارية وصريحة. */
-const send = (type, payload = {}) => chrome.runtime.sendMessage({ type, ...payload }).then((r) => (r && r.ok ? r.data : null));
+const send = (type, payload = {}) =>
+  chrome.runtime.sendMessage({ type, ...payload }).then((r) => (r && r.ok ? r.data : null)).catch(() => null);
 const save = (patch) => send('settings:set', { settings: { onboarded: true, ...patch } });
 
 document.querySelectorAll('[data-aff]').forEach((b) => {

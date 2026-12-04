@@ -14,7 +14,11 @@
   const send = (type, payload = {}) =>
     new Promise((resolve) => {
       try {
-        chrome.runtime.sendMessage({ type, ...payload }, (res) => resolve(res && res.ok ? res.data : null));
+        chrome.runtime.sendMessage({ type, ...payload }, (res) => {
+          // نقرأ lastError عشان ما يطلع "Unchecked runtime.lastError" في صفحة الأخطاء
+          if (chrome.runtime.lastError) return resolve(null);
+          resolve(res && res.ok ? res.data : null);
+        });
       } catch (_) {
         resolve(null); // تم تحديث الإضافة — الصفحة تحتاج إعادة تحميل
       }
