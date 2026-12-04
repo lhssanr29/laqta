@@ -44,6 +44,7 @@ async function renderCurrent() {
           <div class="hero-store" dir="auto">${esc(p.storeName)}</div>
         </div>
       </div>
+      ${v.hint ? `<details class="what"><summary>وش يعني "${esc(v.text)}"؟</summary><p>${esc(v.hint)}</p></details>` : ''}
       ${sparkline(pts, p.currency)}
       ${main ? `<p class="reason">${esc(main.text)}</p>` : ''}
       <div id="watchbox"></div>
@@ -217,6 +218,11 @@ async function renderStores() {
 /* ---------------- الإعدادات ---------------- */
 async function renderSettings() {
   settings = (await send('settings:get')) || settings;
+  const legend = $('#legend');
+  if (legend && !legend.innerHTML)
+    legend.innerHTML = Object.values(L.VERDICT_LABELS)
+      .map((v) => `<div class="lg" style="--v:${v.color}"><span class="pill">${v.emoji} ${esc(v.text)}</span><p>${esc(v.hint)}</p></div>`)
+      .join('');
   applyTheme();
   document.querySelectorAll('[data-theme-set]').forEach((b) => (b.onclick = () => saveSettings({ theme: b.dataset.themeSet })));
   document.querySelectorAll('[data-cur-set]').forEach(

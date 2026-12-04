@@ -141,6 +141,7 @@
 
       <section class="hero" style="--v:${v.color}">
         <div class="verdict">${v.emoji} ${esc(v.text)}</div>
+        ${v.hint ? `<details class="what"><summary>وش يعني؟</summary><p>${esc(v.hint)}</p></details>` : ''}
         ${main ? `<p class="why">${esc(main.text)}</p>` : '<span class="spinner"></span>'}
         ${others.length ? `<details><summary>ليش؟</summary><ul class="reasons">${others.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul></details>` : ''}
       </section>
