@@ -313,7 +313,20 @@ $('#guideLink').onclick = (e) => {
 };
 
 
+/** "تحدّثت لقطة": يطلع مرة وحدة بعد كل تحديث، ويختفي بعدها */
+async function renderUpdated() {
+  $('#version').textContent = `الإصدار ${chrome.runtime.getManifest().version}`;
+  const u = await send('update:seen');
+  if (!u) return;
+  const news = (L.CONFIG.whatsNew || []).slice(0, 3);
+  $('#updated').innerHTML = `<div class="updated"><div class="u-head"><b>✨ تحدّثت لقطة إلى ${esc(u.to)}</b>
+      <button class="x-upd" id="updClose" aria-label="إخفاء">×</button></div>
+    ${news.length ? `<ul>${news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}</div>`;
+  $('#updClose').onclick = () => ($('#updated').innerHTML = '');
+}
+
 // نجيب الإعدادات أول (العملة والمظهر) وبعدين نرسم
+renderUpdated();
 renderSettings().then(() => {
   renderCurrent();
   renderItems();

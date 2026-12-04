@@ -375,7 +375,10 @@ if (chrome.notifications) {
   });
 }
 
-chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
+  // بعد التحديث: نعلّم النافذة تعرض "تحدّثت لقطة" مرة وحدة
+  const version = chrome.runtime.getManifest().version;
+  if (reason === 'update' && previousVersion !== version) await chrome.storage.local.set({ justUpdated: { from: previousVersion, to: version } });
   chrome.alarms.create('laqta-refresh', { periodInMinutes: L.CONFIG.refreshMinutes, delayInMinutes: 5 });
   chrome.alarms.create('laqta-prune', { periodInMinutes: 24 * 60, delayInMinutes: 30 });
   await syncOptionalStoreScripts();
@@ -467,6 +470,11 @@ const handlers = {
     const cur = (await chrome.storage.session.get(k))[k];
     if (cur) await chrome.storage.session.set({ [k]: { ...cur, offers: (offers || []).slice(0, 3) } }).catch(() => {});
     return true;
+  },
+  async 'update:seen'() {
+    const { justUpdated } = await chrome.storage.local.get('justUpdated');
+    if (justUpdated) await chrome.storage.local.remove('justUpdated');
+    return justUpdated || null;
   },
   'tab:result': async ({ tabId }) => (await chrome.storage.session.get(`tab:${tabId}`))[`tab:${tabId}`] || null,
   compare: ({ product }) => compare(product),
