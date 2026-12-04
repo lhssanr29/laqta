@@ -250,6 +250,7 @@
     const c = state.compare;
     if (c === null) return `<p class="muted"><span class="spinner"></span> ندوّر عليه في متاجر ثانية…</p>`;
     if (c.disabled) return '';
+    if (c.limited) return `<p class="muted small">قارنّا كثير هالساعة، فوقّفنا المقارنة التلقائية شوي عشان المتاجر ما تحظرك.</p>${searchLinks()}`;
     const failed = c.failed && c.failed.length ? `<p class="muted small">ما قدرنا نقرأ ${esc(c.failed.join('، '))} هالمرة.</p>` : '';
     if (!best) {
       if (!c.searched || !c.searched.length) {

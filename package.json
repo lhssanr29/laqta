@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "test": "node --test tests/unit.test.js",
-    "test:e2e": "node tests/e2e.js",
+    "test:e2e": "node tests/e2e.js && node tests/guard.js",
     "zip": "rm -f laqta.zip && zip -r laqta.zip manifest.json _locales icons src data -x '*.DS_Store'"
   }
 }

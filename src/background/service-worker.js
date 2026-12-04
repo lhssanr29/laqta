@@ -162,7 +162,27 @@ async function ensureOffscreen() {
   await creatingOffscreen;
 }
 
+/*
+ * حماية من "التحقق البشري" (Captcha):
+ * إذا متجر رد بحظر أو صفحة تحقق، نوقف كل طلباتنا له 12 ساعة.
+ * كذا ما نزيد الطين بلة على عنوان IP حق المستخدم، والمتصفح نفسه يبقى طبيعي.
+ */
+const BLOCK_HOURS = 12;
+const CAPTCHA_RE = /validateCaptcha|captcha|robot check|_____tmd_____|\/punish|slide to verify|unusual traffic|حركة مرور غير عادية/i;
+
+async function storeBlockedUntil(storeId) {
+  const { blocks } = await chrome.storage.local.get('blocks');
+  const until = (blocks || {})[storeId] || 0;
+  return until > Date.now() ? until : 0;
+}
+async function blockStore(storeId, why) {
+  const { blocks } = await chrome.storage.local.get('blocks');
+  await chrome.storage.local.set({ blocks: { ...(blocks || {}), [storeId]: Date.now() + BLOCK_HOURS * 3600e3 } });
+  console.warn(`[laqta] ${storeId} طلب تحقق/حظر (${why}). نوقف الطلبات له ${BLOCK_HOURS} ساعة.`);
+}
+
 async function fetchAndParse(url, mode, storeId) {
+  if (storeId && (await storeBlockedUntil(storeId))) throw new Error('store-paused');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
   try {
@@ -171,8 +191,17 @@ async function fetchAndParse(url, mode, storeId) {
       signal: ctrl.signal,
       headers: { 'Accept-Language': 'ar-SA,ar;q=0.9,en;q=0.8' },
     });
+    if (res.status === 429 || res.status === 503) {
+      if (storeId) await blockStore(storeId, `HTTP ${res.status}`);
+      throw new Error('store-paused');
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const html = await res.text();
+    // صفحة تحقق بشري: صغيرة وفيها كلمات التحقق (صفحات المنتجات الحقيقية كبيرة)
+    if (storeId && html.length < 60000 && CAPTCHA_RE.test(html)) {
+      await blockStore(storeId, 'captcha');
+      throw new Error('store-paused');
+    }
     await ensureOffscreen();
     return await chrome.runtime.sendMessage({ target: 'offscreen', type: 'parse', html, url, mode, store: storeId });
   } finally {
@@ -182,6 +211,16 @@ async function fetchAndParse(url, mode, storeId) {
 
 /* ------------------------- المقارنة بين المتاجر ------------------------- */
 
+const MAX_COMPARES_PER_HOUR = 20;
+async function takeCompareSlot() {
+  const now = Date.now();
+  const { cmpRate } = await chrome.storage.session.get('cmpRate');
+  const r = cmpRate && now - cmpRate.start < 3600e3 ? cmpRate : { start: now, n: 0 };
+  if (r.n >= MAX_COMPARES_PER_HOUR) return false;
+  await chrome.storage.session.set({ cmpRate: { ...r, n: r.n + 1 } });
+  return true;
+}
+
 async function compare(product) {
   const settings = await getSettings();
   if (!settings.compareEnabled) return { disabled: true, results: [] };
@@ -189,6 +228,9 @@ async function compare(product) {
   const cacheKey = `c:${product.key}`;
   const cached = (await chrome.storage.local.get(cacheKey))[cacheKey];
   if (cached && Date.now() - cached.t < L.CONFIG.compareCacheHours * 60 * 60 * 1000) return decorate(cached.data, settings);
+
+  // حد أقصى للمقارنات التلقائية بالساعة، عشان اللي يتصفح منتجات كثير ورا بعض ما يكثّر الطلبات
+  if (!(await takeCompareSlot())) return { limited: true, results: [] };
 
   const query = L.searchQueryFromTitle(product.title);
   const others = (await enabledStores()).filter((s) => s.id !== product.store);
@@ -284,13 +326,21 @@ chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(`tab:
 
 /* ------------------------- التتبع الدوري والتنبيهات ------------------------- */
 
+const MAX_CHECKS_PER_RUN = 25; // كل 6 ساعات بحد أقصى 25 منتج (100 باليوم)
+
 async function refreshWatched() {
   const all = await chrome.storage.local.get(null);
   const watched = Object.values(all).filter((v) => v && v.key && v.watch);
   const settings = await getSettings();
   const canNotify = settings.notifyEnabled && (await chrome.permissions.contains({ permissions: ['notifications'] }));
-  for (const item of watched) {
+  // بس المنتجات اللي ضغط عليها المستخدم 🔔، وبحد أقصى كل دورة، والأقدم فحصاً أول
+  watched.sort((a, b) => (a.checkedAt || 0) - (b.checkedAt || 0));
+  const paused = new Set();
+  for (const item of watched.slice(0, MAX_CHECKS_PER_RUN)) {
+    if (paused.has(item.store)) continue;
     try {
+      item.checkedAt = Date.now();
+      await saveItem(item);
       const p = await fetchAndParse(item.url, 'product', item.store);
       if (!p || !p.ok) continue;
       const before = item.points.length ? item.points[item.points.length - 1].p : null;
@@ -308,10 +358,12 @@ async function refreshWatched() {
           message: `${(updated.title || '').slice(0, 70)}\n${L.formatMoney(before, updated.currency)} ← ${L.formatMoney(now, updated.currency)}`,
         });
       }
-      await new Promise((r) => setTimeout(r, 1500 + Math.random() * 2500)); // لا نضغط على المتاجر
     } catch (e) {
-      console.warn('[laqta] refresh failed', item.key, e);
+      if (e && e.message === 'store-paused') paused.add(item.store); // نوقف هالمتجر لباقي الدورة
+      else console.warn('[laqta] refresh failed', item.key, e);
     }
+    // طلب وحد كل 4-9 ثواني، عشان يكون مثل تصفح إنسان عادي
+    await new Promise((r) => setTimeout(r, 4000 + Math.random() * 5000));
   }
 }
 
