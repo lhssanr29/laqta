@@ -1,4 +1,8 @@
 {
-  "extName": { "message": "Laqta — Fake Discount Detector & Price History" },
-  "extDescription": { "message": "Is the discount real? Price history and fake-discount detection for Amazon.sa, noon, AliExpress and Saudi stores, with price comparison and deal-end reminders. Open source." }
+  "extName": {
+    "message": "Laqta — Fake Discount Detector & Price History"
+  },
+  "extDescription": {
+    "message": "Where is it cheaper, and is the discount real? Laqta compares prices and spots fake discounts on Amazon.sa, noon and AliExpress."
+  }
 }

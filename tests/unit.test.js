@@ -180,3 +180,13 @@ test('عروض بطاقات ميم وبنوك سعودية ثانية بالإن
   assert.equal(o[0].kind, 'card');
   assert.match(o[0].text, /MEEM20/);
 });
+
+test('store limits: name ≤ 75 and description ≤ 132 chars in every locale', () => {
+  const fs = require('fs'), path = require('path');
+  const dir = path.join(__dirname, '..', '_locales');
+  for (const l of fs.readdirSync(dir)) {
+    const m = JSON.parse(fs.readFileSync(path.join(dir, l, 'messages.json'), 'utf8'));
+    assert.ok(m.extName.message.length <= 75, `${l} name`);
+    assert.ok(m.extDescription.message.length <= 132, `${l} description`);
+  }
+});
