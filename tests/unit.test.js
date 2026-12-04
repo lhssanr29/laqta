@@ -1,0 +1,95 @@
+// اختبارات وحدات لقطة — تشغيل: node --test tests/
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('../src/lib/util.js');
+require('../src/lib/seasons.js');
+require('../src/lib/config.js');
+require('../src/lib/analysis.js');
+const L = globalThis.Laqta;
+const DAY = L.DAY;
+
+test('parsePrice: صيغ عربية وإنجليزية وأوروبية', () => {
+  assert.equal(L.parsePrice('SAR 1,299.00'), 1299);
+  assert.equal(L.parsePrice('١٬٢٩٩٫٥٠ ر.س.‏'), 1299.5);
+  assert.equal(L.parsePrice('ر.س 89.95'), 89.95);
+  assert.equal(L.parsePrice('1.299,00 €'), 1299);
+  assert.equal(L.parsePrice('SAR12,50'), 12.5);
+  assert.equal(L.parsePrice('US $4.07'), 4.07);
+  assert.equal(L.parsePrice('غير متوفر'), null);
+});
+
+test('detectCurrency', () => {
+  assert.equal(L.detectCurrency('ر.س 50'), 'SAR');
+  assert.equal(L.detectCurrency('US $4'), 'USD');
+  assert.equal(L.detectCurrency('AED 20'), 'AED');
+});
+
+test('similarity يطابق نفس المنتج بعناوين مختلفة', () => {
+  const a = 'Apple AirPods Pro (2nd generation) with MagSafe Case USB-C';
+  const b = 'Apple AirPods Pro 2nd Generation USB-C White';
+  const c = 'Samsung Galaxy Buds2 Pro Graphite';
+  assert.ok(L.similarity(a, b) >= 0.5);
+  assert.ok(L.similarity(a, c) < 0.35);
+});
+
+test('outboundUrl: لا يضيف عمولة بدون إعداد، ولا يستبدل tag موجود', () => {
+  assert.equal(L.outboundUrl('https://www.amazon.sa/dp/B0TEST1234', 'amazon'), 'https://www.amazon.sa/dp/B0TEST1234');
+  L.CONFIG.affiliate.amazon.tag = 'laqta-21';
+  assert.match(L.outboundUrl('https://www.amazon.sa/dp/B0TEST1234', 'amazon'), /tag=laqta-21/);
+  assert.match(L.outboundUrl('https://www.amazon.sa/dp/B0X?tag=other-21', 'amazon'), /tag=other-21/);
+  assert.equal(L.outboundUrl('https://www.amazon.sa/dp/B0X', 'amazon', { affiliateEnabled: false }), 'https://www.amazon.sa/dp/B0X');
+  L.CONFIG.affiliate.amazon.tag = '';
+});
+
+test('المواسم: الجمعة البيضاء ورمضان بتقويم أم القرى', () => {
+  assert.equal(L.blackFriday(2026).toISOString().slice(0, 10), '2026-11-27');
+  assert.equal(L.blackFriday(2027).toISOString().slice(0, 10), '2027-11-26');
+  const ctx = L.seasonContext(new Date('2027-01-20T12:00:00Z'));
+  assert.equal(ctx.preSeason && ctx.preSeason.id, 'ramadan'); // رمضان 1448 يبدأ ~8 فبراير 2027
+  const inRamadan = L.seasonContext(new Date('2027-02-20T12:00:00Z'));
+  assert.equal(inRamadan.inSeason && inRamadan.inSeason.id, 'ramadan');
+});
+
+const mk = (now, pairs) => pairs.map(([daysAgo, p]) => ({ t: now.getTime() - daysAgo * DAY, p }));
+const QUIET = new Date('2026-07-01T12:00:00Z'); // بعيد عن المواسم
+
+test('كشف "رفع ثم تخفيض" قبل الموسم', () => {
+  const history = mk(QUIET, [[90, 200], [75, 199], [60, 200], [50, 201], [30, 279], [20, 280], [10, 281], [0, 199]]);
+  const r = L.analyzeDeal({ current: 199, was: 280, history, store: 'amazon', now: QUIET });
+  assert.equal(r.verdict, 'fake');
+  assert.ok(r.reasons.some((x) => x.level === 'bad' && x.text.includes('رفع')));
+});
+
+test('كشف "السعر قبل الخصم" لم يُشاهد أبداً', () => {
+  const history = mk(QUIET, [[60, 150], [45, 152], [30, 149], [15, 151], [0, 140]]);
+  const r = L.analyzeDeal({ current: 140, was: 300, history, store: 'noon', now: QUIET });
+  assert.ok(['fake', 'suspicious'].includes(r.verdict), r.verdict);
+  assert.ok(r.reasons.some((x) => x.text.includes('لم يظهر أبداً')));
+});
+
+test('صفقة حقيقية: أقل سعر مرصود', () => {
+  const history = mk(QUIET, [[80, 500], [60, 510], [40, 499], [20, 505], [0, 399]]);
+  const r = L.analyzeDeal({ current: 399, was: 499, history, store: 'amazon', now: QUIET });
+  assert.equal(r.verdict, 'great');
+});
+
+test('بدون سجل: الحكم "نجمع البيانات" إلا إذا كان الخصم مبالغاً فيه', () => {
+  assert.equal(L.analyzeDeal({ current: 100, history: [], now: QUIET }).verdict, 'insufficient');
+  const ali = L.analyzeDeal({ current: 20, was: 90, history: [], store: 'aliexpress', now: QUIET });
+  assert.notEqual(ali.verdict, 'insufficient');
+  assert.ok(ali.reasons.some((x) => x.level === 'warn'));
+});
+
+test('تحليل التقييمات: مراجعات مكررة وعامة وشكاوى', () => {
+  const texts = [
+    'ممتاز', 'good', 'ممتاز', 'nice',
+    'المنتج مقلد وليس أصلي أبداً للأسف',
+    'المنتج مقلد وليس أصلي أبداً للأسف',
+    'مقلد والصوت ضعيف',
+    'Great product, arrived fast and works perfectly fine',
+  ];
+  const r = L.analyzeReviews({ rating: 4.8, count: 9, histogram: [85, 2, 1, 2, 10], texts });
+  assert.ok(r.trust < 40, String(r.trust));
+  assert.equal(r.complaints[0].label, 'تقليد / غير أصلي');
+  assert.ok(r.flags.some((f) => f.text.includes('بنفس النص')));
+});

@@ -1,0 +1,336 @@
+/*
+ * لقطة — مستخرجات بيانات المنتجات ونتائج البحث لكل متجر.
+ * تعمل على أي Document: صفحة المنتج المفتوحة (content script)
+ * أو HTML محمّل في الخلفية ومُحلل داخل offscreen document.
+ *
+ * مواقع المتاجر تتغير باستمرار، لذلك كل حقل له عدة محاولات
+ * (selectors محددة ← JSON-LD ← meta tags ← بحث عام في النص).
+ */
+(function (root) {
+  const L = (root.Laqta = root.Laqta || {});
+
+  const STORES = {
+    amazon: {
+      id: 'amazon',
+      name: 'أمازون السعودية',
+      hostRe: /(^|\.)amazon\.sa$/,
+      productUrlRe: /\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})/i,
+      searchUrl: (q) => `https://www.amazon.sa/s?k=${encodeURIComponent(q)}`,
+      canonical: (id) => `https://www.amazon.sa/dp/${id}`,
+      currency: 'SAR',
+    },
+    noon: {
+      id: 'noon',
+      name: 'نون',
+      hostRe: /(^|\.)noon\.com$/,
+      productUrlRe: /\/([A-Z0-9]{8,}[A-Z])\/p\/?/i,
+      searchUrl: (q) => `https://www.noon.com/saudi-ar/search/?q=${encodeURIComponent(q)}`,
+      canonical: (id) => `https://www.noon.com/saudi-ar/${id}/p/`,
+      currency: 'SAR',
+    },
+    aliexpress: {
+      id: 'aliexpress',
+      name: 'علي إكسبريس',
+      hostRe: /(^|\.)aliexpress\.(com|us|ru)$/,
+      productUrlRe: /\/item\/(\d{6,})\.html/i,
+      searchUrl: (q) => `https://ar.aliexpress.com/w/wholesale-${encodeURIComponent(q.replace(/\s+/g, '-'))}.html`,
+      canonical: (id) => `https://ar.aliexpress.com/item/${id}.html`,
+      currency: null, // يعتمد على إعداد عملة المستخدم
+    },
+  };
+
+  function storeForUrl(url) {
+    let u;
+    try {
+      u = new URL(url);
+    } catch (_) {
+      return null;
+    }
+    return Object.values(STORES).find((s) => s.hostRe.test(u.hostname)) || null;
+  }
+
+  function productIdFromUrl(url) {
+    const store = storeForUrl(url);
+    if (!store) return null;
+    const m = String(url).match(store.productUrlRe);
+    return m ? { store: store.id, id: m[1].toUpperCase() } : null;
+  }
+
+  /* ---------------- أدوات DOM ---------------- */
+  const text = (el) => (el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : '');
+  function first(doc, selectors) {
+    for (const s of selectors) {
+      try {
+        const el = doc.querySelector(s);
+        if (el && (text(el) || el.getAttribute('content') || el.getAttribute('title'))) return el;
+      } catch (_) {
+        /* selector غير مدعوم */
+      }
+    }
+    return null;
+  }
+  const meta = (doc, name) => {
+    const el = doc.querySelector(`meta[property="${name}"],meta[name="${name}"],meta[itemprop="${name}"]`);
+    return el ? el.getAttribute('content') : null;
+  };
+
+  /** يقرأ أول كائن Product من JSON-LD في الصفحة. */
+  function jsonLdProduct(doc) {
+    for (const s of doc.querySelectorAll('script[type="application/ld+json"]')) {
+      let data;
+      try {
+        data = JSON.parse(s.textContent);
+      } catch (_) {
+        continue;
+      }
+      const queue = Array.isArray(data) ? [...data] : [data];
+      while (queue.length) {
+        const node = queue.shift();
+        if (!node || typeof node !== 'object') continue;
+        if (node['@graph']) queue.push(...node['@graph']);
+        const type = [].concat(node['@type'] || []);
+        if (type.includes('Product')) {
+          const offers = [].concat(node.offers || [])[0] || {};
+          const agg = node.aggregateRating || {};
+          return {
+            title: node.name || null,
+            image: [].concat(node.image || [])[0] || null,
+            price: L.parsePrice(offers.price ?? offers.lowPrice),
+            currency: offers.priceCurrency || null,
+            rating: L.parsePrice(agg.ratingValue),
+            ratingCount: parseInt(agg.reviewCount || agg.ratingCount, 10) || null,
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  function priceFromEl(el) {
+    if (!el) return null;
+    return L.parsePrice(el.getAttribute('content') || text(el));
+  }
+
+  /* ---------------- صفحة المنتج: كل متجر ---------------- */
+
+  function extractAmazon(doc, url) {
+    const priceEl = first(doc, [
+      '#corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen',
+      '#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen',
+      '#apex_desktop .a-price:not(.a-text-price) .a-offscreen',
+      '#priceblock_dealprice',
+      '#priceblock_ourprice',
+      '#price_inside_buybox',
+      '.a-price.priceToPay .a-offscreen',
+    ]);
+    const wasEl = first(doc, [
+      '#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen',
+      '#corePrice_feature_div .a-text-price[data-a-strike="true"] .a-offscreen',
+      '.basisPrice .a-offscreen',
+      '.a-price.a-text-price[data-a-strike="true"] .a-offscreen',
+      '#listPrice',
+    ]);
+    const ratingEl = first(doc, ['#acrPopover', '[data-hook="rating-out-of-text"]']);
+    const ratingRaw = ratingEl ? ratingEl.getAttribute('title') || text(ratingEl) : '';
+    const countEl = first(doc, ['#acrCustomerReviewText', '[data-hook="total-review-count"]']);
+
+    let histogram = null;
+    const meters = [...doc.querySelectorAll('#histogramTable [role="progressbar"], #histogramTable .a-meter')];
+    if (meters.length >= 5) {
+      histogram = meters.slice(0, 5).map((m) => {
+        const v = m.getAttribute('aria-valuenow') || (m.style && m.style.width) || text(m);
+        return parseInt(L.normalizeDigits(v), 10) || 0;
+      });
+    }
+
+    const id = (url.match(STORES.amazon.productUrlRe) || [])[1] || (doc.querySelector('#ASIN') || {}).value || null;
+    const priceText = priceEl ? text(priceEl) : '';
+    return {
+      id: id && id.toUpperCase(),
+      title: text(first(doc, ['#productTitle', '#title'])),
+      price: priceFromEl(priceEl),
+      was: priceFromEl(wasEl),
+      currency: L.detectCurrency(priceText) || 'SAR',
+      image: (doc.querySelector('#landingImage, #imgBlkFront') || {}).src || meta(doc, 'og:image'),
+      rating: L.parsePrice((L.normalizeDigits(ratingRaw).match(/\d+(\.\d+)?/) || [])[0]),
+      ratingCount: parseInt(L.normalizeDigits(text(countEl)).replace(/[^\d]/g, ''), 10) || null,
+      histogram,
+      reviews: [...doc.querySelectorAll('[data-hook="review-body"]')].map(text).slice(0, 30),
+    };
+  }
+
+  function extractNoon(doc, url) {
+    const priceEl = first(doc, [
+      '[data-qa="div-price-now"]',
+      '[data-qa*="price-now"]',
+      '[class*="priceNow"]',
+      '[itemprop="price"]',
+    ]);
+    const wasEl = first(doc, ['[data-qa="div-price-was"]', '[data-qa*="price-was"]', '[class*="priceWas"]', '[class*="oldPrice"]']);
+    const id = (url.match(STORES.noon.productUrlRe) || [])[1] || null;
+    return {
+      id: id && id.toUpperCase(),
+      title: text(first(doc, ['h1[data-qa^="pdp-name"]', 'h1'])),
+      price: priceFromEl(priceEl),
+      was: priceFromEl(wasEl),
+      currency: L.detectCurrency(text(priceEl)) || 'SAR',
+      image: meta(doc, 'og:image'),
+      rating: L.parsePrice(text(first(doc, ['[class*="ratingValue"]', '[data-qa*="rating"] span']))),
+      ratingCount: parseInt(L.normalizeDigits(text(first(doc, ['[class*="ratingCount"]', '[class*="countText"]']))).replace(/[^\d]/g, ''), 10) || null,
+      histogram: null,
+      reviews: [...doc.querySelectorAll('[class*="reviewText"], [class*="ReviewBody"], [class*="review-body"]')].map(text).slice(0, 30),
+    };
+  }
+
+  function extractAliExpress(doc, url) {
+    // علي إكسبريس يستخدم أسماء classes مُعمّاة مثل price--currentPriceText--V8_y_b5
+    const priceEl = first(doc, [
+      '[class*="price--currentPriceText"]',
+      '[class*="price-default--current"]',
+      '.product-price-current',
+      '[class*="uniform-banner-box-price"]',
+      '[class*="currentPrice"]',
+    ]);
+    const wasEl = first(doc, ['[class*="price--originalText"]', '[class*="price-default--original"]', '.product-price-original', '[class*="originalPrice"]']);
+    const id = (url.match(STORES.aliexpress.productUrlRe) || [])[1] || null;
+    const ratingEl = first(doc, ['[class*="reviewer--rating"] strong', '[class*="rating--wrap"] strong', '.overview-rating-average']);
+    const countEl = first(doc, ['[class*="reviewer--reviews"]', '[class*="reviewer--wrap"] a', '.product-reviewer-reviews']);
+    return {
+      id,
+      title: text(first(doc, ['h1[data-pl="product-title"]', '[class*="title--wrap"] h1', '.product-title-text', 'h1'])),
+      price: priceFromEl(priceEl),
+      was: priceFromEl(wasEl),
+      currency: L.detectCurrency(text(priceEl)),
+      image: meta(doc, 'og:image'),
+      rating: L.parsePrice(text(ratingEl)),
+      ratingCount: parseInt(L.normalizeDigits(text(countEl)).replace(/[^\d]/g, ''), 10) || null,
+      histogram: null,
+      reviews: [...doc.querySelectorAll('[class*="list--itemReview"], [class*="review--text"], .buyer-feedback')].map(text).slice(0, 30),
+    };
+  }
+
+  const PRODUCT_EXTRACTORS = { amazon: extractAmazon, noon: extractNoon, aliexpress: extractAliExpress };
+
+  /** يستخرج بيانات المنتج من الصفحة مع الرجوع لـ JSON-LD عند نقص الحقول. */
+  function extractProduct(doc, url) {
+    const store = storeForUrl(url);
+    if (!store) return null;
+    const ids = productIdFromUrl(url);
+    let p = {};
+    try {
+      p = PRODUCT_EXTRACTORS[store.id](doc, url) || {};
+    } catch (e) {
+      p = {};
+    }
+    const ld = jsonLdProduct(doc);
+    if (ld) {
+      p.title = p.title || ld.title;
+      p.price = p.price || ld.price;
+      p.currency = p.currency || ld.currency;
+      p.image = p.image || ld.image;
+      p.rating = p.rating || ld.rating;
+      p.ratingCount = p.ratingCount || ld.ratingCount;
+    }
+    p.title = p.title || meta(doc, 'og:title') || (doc.title || '').trim();
+    p.price = p.price || L.parsePrice(meta(doc, 'product:price:amount') || meta(doc, 'price'));
+    p.id = p.id || (ids && ids.id);
+    if (!p.id || !p.price) return { ok: false, store: store.id, partial: p };
+    if (p.was && p.was <= p.price) p.was = null;
+    return {
+      ok: true,
+      store: store.id,
+      storeName: store.name,
+      key: `${store.id}:${p.id}`,
+      url: store.canonical(p.id),
+      currency: p.currency || store.currency || 'SAR',
+      ...p,
+    };
+  }
+
+  /* ---------------- صفحات البحث (للمقارنة بين المتاجر) ---------------- */
+
+  // العملة قبل الرقم أولاً، ثم الرقم قبل العملة (حتى لا نلتقط "Pro 2" من العنوان كسعر)
+  const PRICE_CUR_FIRST = /(?:SAR|ر\.?\s?س\.?|ريال|US\s?\$|\$|AED|د\.?\s?إ)\s*\d[\d.,\s]*/i;
+  const PRICE_NUM_FIRST = /(?:^|[^\w.,])(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?)\s*(?:SAR|ر\.?\s?س|ريال|AED)/i;
+  function findPrice(str) {
+    const s = L.normalizeDigits(str);
+    const a = s.match(PRICE_CUR_FIRST);
+    if (a) return a[0];
+    const b = s.match(PRICE_NUM_FIRST);
+    return b ? b[1] : null;
+  }
+
+  // كلمات الإكسسوارات: إذا ظهرت في النتيجة وليست في المنتج الأصلي فهي غالباً جراب/شاحن وليست المنتج
+  const ACCESSORY_RE = /\b(case|cover|protector|strap|band|charger|cable|skin|sticker|holder|replacement|compatible)\b|جراب|غطاء|كفر|حافظة|واقي|لاصقة|شاحن|كابل|سير|حامل|متوافق/i;
+  function isAccessoryOf(resultTitle, sourceTitle) {
+    return ACCESSORY_RE.test(resultTitle) && !ACCESSORY_RE.test(sourceTitle || '');
+  }
+
+  /**
+   * طريقة عامة: نمر على روابط المنتجات، نصعد للبطاقة الحاوية، ونقرأ العنوان والسعر.
+   * تعمل مع أمازون ونون وعلي إكسبريس دون الاعتماد على classes متغيرة.
+   */
+  function extractSearchResults(doc, storeId, limit = 8) {
+    const store = STORES[storeId];
+    const base = store.searchUrl('x');
+    const results = [];
+    const seen = new Set();
+
+    if (storeId === 'amazon') {
+      for (const card of doc.querySelectorAll('[data-component-type="s-search-result"][data-asin]')) {
+        const asin = card.getAttribute('data-asin');
+        if (!asin || seen.has(asin) || card.querySelector('.puis-sponsored-label-text, [aria-label="Sponsored"]')) continue;
+        const price = priceFromEl(card.querySelector('.a-price:not(.a-text-price) .a-offscreen'));
+        const title = text(card.querySelector('h2')) || (card.querySelector('img.s-image') || {}).alt;
+        if (!price || !title) continue;
+        seen.add(asin);
+        results.push({ store: storeId, id: asin, title, price, url: store.canonical(asin), image: (card.querySelector('img.s-image') || {}).src || null });
+        if (results.length >= limit) break;
+      }
+      if (results.length) return results;
+    }
+
+    for (const a of doc.querySelectorAll('a[href]')) {
+      let href;
+      try {
+        href = new URL(a.getAttribute('href'), base).href;
+      } catch (_) {
+        continue;
+      }
+      const m = href.match(store.productUrlRe);
+      if (!m || seen.has(m[1])) continue;
+      // البطاقة = أقرب أب يحتوي على سعر
+      let card = a;
+      let priceMatch = null;
+      for (let i = 0; i < 6 && card; i++) {
+        priceMatch = findPrice(text(card));
+        if (priceMatch) break;
+        card = card.parentElement;
+      }
+      if (!priceMatch) continue;
+      const img = card.querySelector('img');
+      const title =
+        a.getAttribute('title') ||
+        text(card.querySelector('h2, h3, [data-qa="product-name"], [title]')) ||
+        (img && img.getAttribute('alt')) ||
+        text(a);
+      const price = L.parsePrice(priceMatch);
+      if (!price || !title || title.length < 8) continue;
+      seen.add(m[1]);
+      results.push({
+        store: storeId,
+        id: m[1].toUpperCase(),
+        title: title.slice(0, 200),
+        price,
+        currency: L.detectCurrency(priceMatch),
+        url: store.canonical(m[1]),
+        image: img ? img.getAttribute('src') || img.getAttribute('data-src') : null,
+      });
+      if (results.length >= limit) break;
+    }
+    return results;
+  }
+
+  Object.assign(L, { STORES, storeForUrl, productIdFromUrl, extractProduct, extractSearchResults, jsonLdProduct, isAccessoryOf });
+  if (typeof module !== 'undefined' && module.exports) module.exports = L;
+})(typeof globalThis !== 'undefined' ? globalThis : self);

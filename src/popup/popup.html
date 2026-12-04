@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>لقطة</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../../icons/icon48.png" alt="" width="28" height="28">
+    <div><strong>لقطة</strong><div class="muted">كاشف الخصومات الوهمية</div></div>
+  </header>
+
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-tab="items">منتجاتي</button>
+    <button role="tab" aria-selected="false" data-tab="seasons">المواسم</button>
+    <button role="tab" aria-selected="false" data-tab="settings">الإعدادات</button>
+  </nav>
+
+  <main>
+    <section id="items"></section>
+    <section id="seasons" hidden></section>
+    <section id="settings" hidden>
+      <label class="toggle"><input type="checkbox" data-setting="compareEnabled"> مقارنة السعر في المتاجر الثانية</label>
+      <label class="toggle"><input type="checkbox" data-setting="notifyEnabled"> تنبيهات نزول السعر</label>
+      <label class="toggle"><input type="checkbox" data-setting="affiliateEnabled"> دعم المشروع بروابط العمولة (عند الضغط على "اذهب" فقط، بدون أي تكلفة عليك)</label>
+      <button class="btn ghost" id="refresh">حدّث أسعار المتابَعة الآن</button>
+      <p class="muted">كل بياناتك محفوظة على جهازك فقط. لا حسابات ولا تتبع.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div id="donate"></div>
+    <a id="repo" target="_blank" rel="noopener">مفتوح المصدر على GitHub</a>
+  </footer>
+
+  <script src="../lib/util.js"></script>
+  <script src="../lib/seasons.js"></script>
+  <script src="../lib/config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

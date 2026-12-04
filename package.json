@@ -1,0 +1,12 @@
+{
+  "name": "laqta",
+  "version": "0.1.0",
+  "private": true,
+  "description": "لقطة — إضافة متصفح مفتوحة المصدر لكشف الخصومات الوهمية وسجل الأسعار في أمازون السعودية ونون وعلي إكسبريس",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/unit.test.js",
+    "test:e2e": "node tests/e2e.js",
+    "zip": "rm -f laqta.zip && zip -r laqta.zip manifest.json _locales icons src data -x '*.DS_Store'"
+  }
+}

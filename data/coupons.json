@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "updated": "2026-12-04",
+  "_readme": "قائمة كوبونات مجتمعية. كل كوبون يُضاف عبر Pull Request مع مصدر يثبت صحته. لا تضف كوبونات غير مجربة. الحقول: store (amazon|noon|aliexpress), code, title_ar, min_order, expires (YYYY-MM-DD), source (رابط الإعلان الرسمي), verified_at (YYYY-MM-DD).",
+  "coupons": []
+}
