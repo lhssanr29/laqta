@@ -183,8 +183,10 @@ async function compare(product) {
   const others = (await enabledStores()).filter((s) => s.id !== product.store);
   const settled = await Promise.allSettled(
     others.map(async (s) => {
-      const results = (await fetchAndParse(s.searchUrl(query), 'search', s.id)) || [];
-      return results
+      const raw = (await fetchAndParse(s.searchUrl(query), 'search', s.id)) || [];
+      // صفحة بدون أي نتائج غالباً = المتجر حجب الطلب أو غيّر تصميمه، مو "ما فيه أرخص"
+      if (!raw.length) throw new Error('no-results');
+      return raw
         .map((r) => ({ ...r, storeName: s.name, beta: Boolean(s.beta), match: L.similarity(product.title, r.title) }))
         .filter((r) => r.match >= 0.35 && !L.isAccessoryOf(r.title, product.title))
         // سعر أقل من ثلث سعر المنتج = غالباً إكسسوار أو منتج مختلف
@@ -197,12 +199,13 @@ async function compare(product) {
   const data = {
     query,
     results: settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])),
-    errors: settled
-      .map((r, i) => (r.status === 'rejected' ? { store: others[i].id, storeName: others[i].name, error: String(r.reason && r.reason.message) } : null))
-      .filter(Boolean),
-    searched: others.map((s) => s.name),
+    // المتاجر اللي فعلاً قرينا نتائجها
+    searched: others.filter((_, i) => settled[i].status === 'fulfilled').map((s) => s.name),
+    // المتاجر اللي ما قدرنا نقرأها هالمرة (نقولها بصراحة)
+    failed: others.filter((_, i) => settled[i].status === 'rejected').map((s) => s.name),
   };
-  await chrome.storage.local.set({ [cacheKey]: { t: Date.now(), data } });
+  // ما نخزّن الفشل: المحاولة الجاية تجرب من جديد
+  if (data.searched.length) await chrome.storage.local.set({ [cacheKey]: { t: Date.now(), data } });
   return decorate(data, settings);
 }
 

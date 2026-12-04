@@ -145,7 +145,7 @@
 
       <section>${renderCompare(best)}</section>
 
-      ${coupons.length ? `<section>${coupons.map((c) => `<div class="coupon"><span>كوبون <code>${esc(c.code)}</code> ${esc(c.title_ar || '')}</span><button class="btn small" data-act="copy" data-code="${esc(c.code)}">نسخ</button></div>`).join('')}</section>` : ''}
+      ${coupons.length ? `<section>${coupons.map((c) => `<div class="coupon"><span>كوبون <code>${esc(c.code)}</code> ${esc(c.title_ar || '')}</span><button class="btn small" data-act="copy" data-code="${esc(c.code)}">نسخ</button></div>`).join('')}</section>` : state.coupons ? `<p class="muted small">🎟️ ما عندنا كوبون مؤكد لـ ${esc(state.product.storeName)} حالياً.</p>` : ''}
 
       ${revWarn ? `<section class="rev">⭐ ${esc(revWarn.text)}</section>` : ''}
 
@@ -169,14 +169,20 @@
     const c = state.compare;
     if (c === null) return `<p class="muted"><span class="spinner"></span> ندوّر عليه في متاجر ثانية…</p>`;
     if (c.disabled) return '';
-    if (!best) return `<p class="muted">✓ ما لقينا أرخص منه في ${c.searched && c.searched.length ? esc(c.searched.join('، ')) : 'المتاجر الثانية'}.</p>`;
+    const failed = c.failed && c.failed.length ? `<p class="muted small">ما قدرنا نقرأ ${esc(c.failed.join('، '))} هالمرة.</p>` : '';
+    if (!best) {
+      if (!c.searched || !c.searched.length) {
+        return `<p class="muted">ما قدرنا نقارن مع المتاجر الثانية الحين. <button class="link" data-act="retry">جرّب مرة ثانية</button></p>`;
+      }
+      return `<p class="muted">✓ ما لقينا أرخص منه في ${esc(c.searched.join('، '))}.</p>${failed}`;
+    }
     const save = state.product.price - best.price;
     return `<div class="best">
       <div class="t"><b>أرخص عند ${esc(best.storeName)}: ${money(best.price)}</b>
         <div class="muted" dir="auto" title="${esc(best.title)}">توفّر ${money(save)} · ${esc(best.title)}</div></div>
       <button class="btn" data-act="go" data-url="${esc(best.url)}" data-store="${esc(best.store)}"
         title="${best.affiliate ? 'رابط عمولة يدعم لقطة، وما يغيّر السعر عليك' : 'رابط مباشر'}">روح له${best.affiliate ? ' 🔗' : ''}</button>
-    </div><p class="muted small">تأكد إنه نفس الموديل قبل لا تشتري.</p>`;
+    </div><p class="muted small">تأكد إنه نفس الموديل قبل لا تشتري.</p>${failed}`;
   }
 
   /* ---------------- التفاعل ---------------- */
@@ -206,6 +212,11 @@
       const item = await send('watch:remove', { key: state.product.key });
       if (item && state.result) state.result.item = item;
       render();
+    } else if (act === 'retry') {
+      state.compare = null;
+      extrasFor = null;
+      render();
+      loadExtras();
     } else if (act === 'go') {
       send('outbound:open', { url: el.getAttribute('data-url'), store: el.getAttribute('data-store') });
     } else if (act === 'copy') {

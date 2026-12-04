@@ -371,6 +371,120 @@
    * طريقة عامة: نمر على روابط المنتجات، نصعد للبطاقة الحاوية، ونقرأ العنوان والسعر.
    * تعمل مع أمازون ونون وعلي إكسبريس دون الاعتماد على classes متغيرة.
    */
+  /* ---------- نتائج البحث من JSON المضمّن في الصفحة ---------- */
+  function scriptJsons(doc) {
+    const out = [];
+    for (const sc of doc.querySelectorAll('script')) {
+      const t = sc.textContent || '';
+      if (t.length < 50) continue;
+      const type = (sc.getAttribute('type') || '').toLowerCase();
+      if (sc.id === '__NEXT_DATA__' || type === 'application/json') {
+        try {
+          out.push(JSON.parse(t));
+        } catch (_) {}
+        continue;
+      }
+      // window._dida_config_._init_data_ = { ... } (علي إكسبريس) وأمثالها
+      const m = t.match(/_init_data_\s*=\s*\{/);
+      if (m) {
+        const obj = balancedJson(t, m.index + m[0].length - 1);
+        if (obj) out.push(obj);
+      }
+    }
+    return out;
+  }
+
+  function balancedJson(t, start) {
+    let depth = 0;
+    let inStr = false;
+    for (let i = start; i < t.length && i - start < 3e6; i++) {
+      const c = t[i];
+      if (inStr) {
+        if (c === '\\') i++;
+        else if (c === '"') inStr = false;
+      } else if (c === '"') inStr = true;
+      else if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) {
+        const chunk = t.slice(start, i + 1);
+        try {
+          return JSON.parse(chunk);
+        } catch (_) {}
+        try {
+          // مفاتيح بدون علامات تنصيص مثل { data: ... }
+          return JSON.parse(chunk.replace(/([{,]\s*)([A-Za-z_$][\w$]*)\s*:/g, '$1"$2":'));
+        } catch (_) {
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  const pick = (o, keys) => {
+    for (const k of keys) {
+      const v = k.split('.').reduce((x, p) => (x == null ? x : x[p]), o);
+      if (v != null && v !== '') return v;
+    }
+    return null;
+  };
+
+  function jsonPrice(v) {
+    if (v == null) return null;
+    if (typeof v === 'number') return v > 0 ? v : null;
+    if (typeof v === 'string') return L.parsePrice(v);
+    if (typeof v === 'object') return jsonPrice(pick(v, ['minPrice', 'value', 'amount', 'formattedPrice', 'price']));
+    return null;
+  }
+
+  function jsonSearchResults(doc, storeId, store, base) {
+    if (storeId !== 'noon' && storeId !== 'aliexpress') return [];
+    const out = [];
+    const seenObj = new Set();
+    const walk = (o, depth) => {
+      if (!o || typeof o !== 'object' || depth > 14 || seenObj.has(o) || out.length > 40) return;
+      seenObj.add(o);
+      if (Array.isArray(o)) {
+        for (const x of o) walk(x, depth + 1);
+        return;
+      }
+      const r = storeId === 'noon' ? noonItem(o) : aliItem(o);
+      if (r) {
+        out.push(r);
+        return;
+      }
+      for (const k in o) walk(o[k], depth + 1);
+    };
+    for (const j of scriptJsons(doc)) walk(j, 0);
+    return out;
+
+    function noonItem(o) {
+      const title = pick(o, ['name', 'name_ar', 'title']);
+      const sku = pick(o, ['sku', 'catalog_sku']);
+      const price = jsonPrice(pick(o, ['sale_price', 'salePrice'])) || jsonPrice(pick(o, ['price']));
+      if (typeof title !== 'string' || typeof sku !== 'string' || !price || title.length < 8) return null;
+      const url = store.canonical(sku);
+      return { store: storeId, id: sku.toUpperCase(), title: title.slice(0, 200), price, currency: 'SAR', url, image: null };
+    }
+
+    function aliItem(o) {
+      const id = pick(o, ['productId', 'itemId']);
+      const title = pick(o, ['title.displayTitle', 'title.seoTitle', 'productTitle', 'title']);
+      const price = jsonPrice(pick(o, ['prices.salePrice', 'prices.salePrice.minPrice', 'salePrice', 'price']));
+      if (!id || !/^\d{6,}$/.test(String(id)) || typeof title !== 'string' || !price || title.length < 8) return null;
+      const cur = pick(o, ['prices.salePrice.currencyCode', 'currencyCode']);
+      const img = pick(o, ['image.imgUrl', 'imageUrl']);
+      return {
+        store: storeId,
+        id: String(id),
+        title: title.slice(0, 200),
+        price,
+        currency: typeof cur === 'string' ? cur : null,
+        url: store.canonical(String(id)),
+        image: typeof img === 'string' ? (img.startsWith('//') ? 'https:' + img : img) : null,
+      };
+    }
+  }
+
   function extractSearchResults(doc, storeId, limit = 8) {
     const store = STORES[storeId];
     const base = store.searchUrl('x');
@@ -389,6 +503,14 @@
         if (results.length >= limit) break;
       }
       if (results.length) return results;
+    }
+
+    // متاجر تبني الصفحة بالجافاسكربت (نون، علي إكسبريس): النتائج موجودة كـ JSON داخل الصفحة
+    for (const r of jsonSearchResults(doc, storeId, store, base)) {
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      results.push(r);
+      if (results.length >= limit) return results;
     }
 
     for (const a of doc.querySelectorAll('a[href]')) {
