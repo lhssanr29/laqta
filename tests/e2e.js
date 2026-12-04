@@ -122,6 +122,7 @@ const DAY = 864e5;
   assert.match(text, /لا تستعجل/);
   // عروض الدفع وكوبون المتجر من الصفحة، بدون أسطر التقسيط
   assert.match(text, /الراجحي/);
+  assert.match(text, /تأكد من شروط البنك قبل الدفع/);
   assert.match(text, /للطلبات فوق 200/);
   assert.doesNotMatch(text, /قسّطها/);
   assert.match(text, /جرّبناه اليوم/);

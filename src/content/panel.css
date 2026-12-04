@@ -118,3 +118,5 @@ summary { cursor: pointer; color: var(--accent); font-size: 12.5px; font-weight:
 .drop b { color: var(--good); font-weight: 800; }
 .drop span { color: var(--muted); font-size: 12px; margin-inline-start: 4px; }
 .note { margin: 8px 0 2px; font-size: 12.5px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--v) 9%, transparent); }
+.offers > p { margin: 2px 0 10px; }
+.offers > p:last-child { margin-bottom: 0; }

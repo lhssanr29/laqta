@@ -191,9 +191,13 @@
   function renderOffers() {
     const offers = state.offers || [];
     if (!offers.length) return '';
+    const row = (o) => `<div class="offer">${o.kind === 'card' ? '💳' : '🏷️'} <span dir="auto">${esc(o.text)}</span></div>`;
+    const cards = offers.filter((o) => o.kind === 'card');
+    const store = offers.filter((o) => o.kind !== 'card');
+    // إخلاء مسؤولية: إحنا ننقل المكتوب في الصفحة بس، والشروط عند البنك أو المتجر
     return `<section class="offers">
-      ${offers.map((o) => `<div class="offer">${o.kind === 'card' ? '💳' : '🏷️'} <span dir="auto">${esc(o.text)}</span></div>`).join('')}
-      <p class="muted small">مكتوبة في صفحة المتجر. تأكد من الشروط قبل الدفع.</p></section>`;
+      ${cards.length ? `${cards.map(row).join('')}<p class="muted small">عروض البنوك غالباً لها حد أقصى للخصم، وممكن تستثني منتجات (مثل أبل). تأكد من شروط البنك قبل الدفع.</p>` : ''}
+      ${store.length ? `${store.map(row).join('')}<p class="muted small">مكتوبة في صفحة المتجر. تأكد من الشروط قبل الدفع.</p>` : ''}</section>`;
   }
 
   function daysAgo(dateStr) {
