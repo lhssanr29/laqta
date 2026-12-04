@@ -380,9 +380,11 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   chrome.alarms.create('laqta-prune', { periodInMinutes: 24 * 60, delayInMinutes: 30 });
   await syncOptionalStoreScripts();
   if (reason === 'update') {
-    // 0.4.1: الوضع الافتراضي صار "بس إذا فيه شي مهم" عشان ما تزعج
+    // 0.4.2: رجّعنا الزر الصغير كافتراضي (اللوحة ما تنفتح إلا إذا ضغطه المستخدم).
+    // اللي حوّلناهم لـ"بس إذا فيه شي مهم" في 0.4.1 بدون ما يختارون، نرجّعهم للزر.
     const { settings } = await chrome.storage.local.get('settings');
-    if (settings && !settings.quietDefault) await chrome.storage.local.set({ settings: { ...settings, panelMode: settings.panelMode === 'pill' ? 'quiet' : settings.panelMode, quietDefault: true } });
+    if (settings && settings.quietDefault && settings.panelMode === 'quiet' && !settings.pillBack)
+      await chrome.storage.local.set({ settings: { ...settings, panelMode: 'pill', pillBack: true } });
   }
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') });
 });
