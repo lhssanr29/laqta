@@ -185,6 +185,18 @@ function renderSeason() {
   $('#season').textContent = ctx.inSeason ? `🗓️ حنا في ${s.name}` : `🗓️ ${s.name} بعد ${ctx.daysToNext} يوم`;
 }
 
+/** زر "ادعم لقطة": يظهر بس إذا فيه رابط دعم في config.js */
+function renderDonate() {
+  const links = (L.CONFIG.donate || []).filter((d) => d && /^https:\/\//.test(d.url));
+  $('#donate').innerHTML = links.map((d, i) => `<a href="#" data-donate="${i}">${esc(d.label || 'ادعم لقطة ☕')}</a>`).join('');
+  $('#donate').onclick = (e) => {
+    const a = e.target.closest('[data-donate]');
+    if (!a) return;
+    e.preventDefault();
+    chrome.tabs.create({ url: links[+a.dataset.donate].url });
+  };
+}
+
 /* ---------------- تشغيل ---------------- */
 $('#gear').onclick = () => {
   const open = $('#settings').hidden;
@@ -199,3 +211,4 @@ renderSettings();
 renderCurrent();
 renderItems();
 renderSeason();
+renderDonate();
