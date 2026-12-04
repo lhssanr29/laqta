@@ -56,7 +56,13 @@ async function recordPrice(product, source = 'visit') {
     updatedAt: now,
   });
   const last = item.points[item.points.length - 1];
-  if (!last || last.p !== product.price || now - last.t > 3 * 60 * 60 * 1000) {
+  // تغيّر السعر خلال نفس الزيارة غالباً = المستخدم غيّر اللون أو المقاس (كل خيار له سعر)،
+  // أو تذبذب تحويل العملة. ما نسجّله كتغيّر حقيقي، ونعتمد أول سعر شفناه في الصفحة.
+  const sameVisit = last && source === 'visit' && last.s === 'v' && now - last.t < 30 * 60 * 1000;
+  // فرق أقل من 1.5% خلال يوم = تذبذب عملة (علي إكسبريس يحوّل من الدولار)، مو تغيّر سعر
+  const jitter = last && Math.abs(product.price - last.p) / last.p < 0.015 && now - last.t < 24 * 60 * 60 * 1000;
+  const changed = last && last.p !== product.price && !jitter;
+  if (!last || (!sameVisit && (changed || now - last.t > 3 * 60 * 60 * 1000))) {
     item.points.push({ t: now, p: product.price, ...(product.was ? { w: product.was } : {}), s: source === 'visit' ? 'v' : 'a' });
     if (item.points.length > L.CONFIG.maxHistoryPoints) item.points = thin(item.points, L.CONFIG.maxHistoryPoints);
   }

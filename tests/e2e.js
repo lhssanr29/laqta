@@ -105,6 +105,16 @@ const DAY = 864e5;
     return deadlineInfo(item, t0 + 864e5).resets;
   });
   assert.equal(resets, 1);
+  // تغيير اللون/المقاس في نفس الزيارة ما ينحسب تغيّر سعر
+  const variantPts = await sw.evaluate(async () => {
+    const base = { key: 'aliexpress:999', store: 'aliexpress', id: '999', title: 'x', url: 'https://ar.aliexpress.com/item/999.html', currency: 'SAR' };
+    await recordPrice({ ...base, price: 102.33 }, 'visit');
+    await recordPrice({ ...base, price: 104.15 }, 'visit'); // مقاس ثاني بعد دقيقة
+    const it = await recordPrice({ ...base, price: 130 }, 'visit'); // لون ثاني
+    await chrome.storage.local.remove('h:aliexpress:999');
+    return it.points.map((p) => p.p);
+  });
+  assert.deepEqual(variantPts, [102.33]);
   assert.match(text, /لا تستعجل/);
   // التذكير: بدون صلاحية التنبيهات نطلب تفعيلها
   await page.locator('laqta-panel [data-act="countdown"]').click();
