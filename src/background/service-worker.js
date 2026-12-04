@@ -471,6 +471,15 @@ const handlers = {
     if (cur) await chrome.storage.session.set({ [k]: { ...cur, offers: (offers || []).slice(0, 3) } }).catch(() => {});
     return true;
   },
+  // أرخص سعر لقيناه للمنتج المفتوح، عشان النافذة الصغيرة تعرضه بعد
+  async 'tab:compare'({ best, searched }, sender) {
+    const id = sender.tab && sender.tab.id;
+    if (id == null) return false;
+    const k = `tab:${id}`;
+    const cur = (await chrome.storage.session.get(k))[k];
+    if (cur) await chrome.storage.session.set({ [k]: { ...cur, best: best || null, searched: (searched || []).slice(0, 6) } }).catch(() => {});
+    return true;
+  },
   async 'update:seen'() {
     const { justUpdated } = await chrome.storage.local.get('justUpdated');
     if (justUpdated) await chrome.storage.local.remove('justUpdated');

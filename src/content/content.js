@@ -108,6 +108,29 @@
       .sort((a, b) => (b.sameModel ? 1 : 0) - (a.sameModel ? 1 : 0) || a.price - b.price)[0] || null;
   }
 
+  /** عنوان المنتج الجديد: كم توفر وين، بدل "أول مرة نشوفه" */
+  function newHeadline() {
+    const c = state.compare;
+    const best = cheapest();
+    const offers = state.offers || [];
+    const hasCard = offers.some((o) => o.kind === 'card');
+    if (best) {
+      const save = money(state.product.price - best.price);
+      return { color: '#0a7d45', short: `وفّر ${save}`, title: `💰 وفّر ${esc(save)}`,
+        sub: `${best.sameModel ? 'نفس المنتج' : 'منتج مشابه'} أرخص عند ${best.storeName}.` };
+    }
+    if (c === null && settings.compareEnabled !== false) {
+      return { color: '#475569', short: 'ندوّر لك…', title: '🔎 ندوّر لك على أرخص سعر…', sub: '' };
+    }
+    if (c && c.searched && c.searched.length) {
+      return { color: '#0f766e', short: 'ما فيه أرخص', title: '✓ ما لقينا أرخص منه',
+        sub: `قارنّاه مع ${c.searched.join('، ')}${hasCard ? '، وفيه عرض بطاقة تحت.' : '.'}` };
+    }
+    if (hasCard) return { color: '#0f766e', short: 'عرض بطاقة', title: '💳 فيه عرض بطاقة على هالمنتج', sub: '' };
+    const v = L.VERDICT_LABELS.insufficient;
+    return { color: v.color, short: v.short, title: `${v.emoji} ${esc(v.text)}`, sub: v.line };
+  }
+
   /** كان/صار ومن متى، أو تنويه قصير */
   function extraHtml(x) {
     if (!x) return '';
@@ -127,11 +150,13 @@
     root.style.setProperty('--z', z);
     const { product: p, result: r } = state;
     const v = r ? L.VERDICT_LABELS[r.deal.verdict] : { text: 'لحظة…', short: '…', emoji: '', color: '#5f6368' };
+    const isNew = r && r.deal.verdict === 'insufficient';
+    const nh = isNew ? newHeadline() : null;
 
     if (!state.open) {
       root.innerHTML = `<div class="pill-wrap">
         <button class="pill" data-act="open" aria-label="افتح لقطة: ${esc(v.text)}">
-          <span class="dot" style="background:${v.color}"></span><span class="logo">لقطة</span><span>${esc(v.short)}</span></button>
+          <span class="dot" style="background:${nh ? nh.color : v.color}"></span><span class="logo">لقطة</span><span>${esc(nh ? nh.short : v.short)}</span></button>
         <button class="pill-x" data-act="dismiss" aria-label="إخفاء في هذه الصفحة" title="إخفاء في هذه الصفحة">×</button></div>`;
       return;
     }
@@ -146,11 +171,25 @@
     const best = cheapest();
     const coupons = state.coupons || [];
 
+    // الرسم والأرقام يطلعون بس من قراءتين وأكثر، عشان أول زيارة تكون اللوحة أنحف
+    const history = r && r.item.points.length >= 2
+      ? `<section>${chart(r.item.points)}${stats ? `<div class="nums"><span>أرخص <b>${money(stats.min)}</b></span><span>المعتاد <b>${money(stats.median)}</b></span><span>أغلى <b>${money(stats.max)}</b></span></div>` : ''}</section>`
+      : '';
+
     root.innerHTML = `<div class="panel" role="dialog" aria-label="لقطة">
       <div class="head"><span class="logo">لقطة</span>
         <span><button data-act="theme" aria-label="تغيير المظهر" title="المظهر">${THEME_ICON[theme]}</button>
         <button data-act="close" aria-label="تصغير">−</button></span></div>
 
+      ${isNew ? `<section class="hero" style="--v:${nh.color}">
+        <div class="verdict">${nh.title}</div>${nh.sub ? `<p class="why">${esc(nh.sub)}</p>` : ''}
+      </section>
+      ${((x) => (x ? `<section>${x}</section>` : ''))(renderCompare(best, true))}
+      ${renderOffers()}
+      ${coupons.length ? `<section>${coupons.map(renderCoupon).join('')}</section>` : ''}
+      <section class="newnote"><p class="muted small">🆕 أول مرة نشوفه، وسجّلنا سعره اليوم. مع الوقت نقولك إذا خصمه حقيقي.</p>${extraHtml(L.verdictExtra(r.deal, p.currency))}</section>
+      ${renderDeadline(r)}
+      ${history}` : `
       <section class="hero" style="--v:${v.color}">
         <div class="verdict">${v.emoji} ${esc(v.text)}</div>
         ${r ? `<p class="why">${esc(v.line)}</p>${extraHtml(L.verdictExtra(r.deal, p.currency))}` : '<span class="spinner"></span>'}
@@ -159,18 +198,13 @@
 
       ${renderDeadline(r)}
 
-      ${
-        // الرسم والأرقام يطلعون بس من قراءتين وأكثر، عشان أول زيارة تكون اللوحة أنحف
-        r && r.item.points.length >= 2
-          ? `<section>${chart(r.item.points)}${stats ? `<div class="nums"><span>أرخص <b>${money(stats.min)}</b></span><span>المعتاد <b>${money(stats.median)}</b></span><span>أغلى <b>${money(stats.max)}</b></span></div>` : ''}</section>`
-          : ''
-      }
+      ${history}
 
       <section>${renderCompare(best)}</section>
 
       ${renderOffers()}
 
-      ${coupons.length ? `<section>${coupons.map(renderCoupon).join('')}</section>` : ''}
+      ${coupons.length ? `<section>${coupons.map(renderCoupon).join('')}</section>` : ''}`}
 
       ${revWarn ? `<section class="rev">⭐ ${esc(revWarn.text)}</section>` : ''}
 
@@ -256,9 +290,9 @@
     return `<p class="muted small search">🔎 دوّر عليه بنفسك: ${links}</p>`;
   }
 
-  function renderCompare(best) {
+  function renderCompare(best, compact) {
     const c = state.compare;
-    if (c === null) return `<p class="muted"><span class="spinner"></span> ندوّر عليه في متاجر ثانية…</p>`;
+    if (c === null) return compact ? '' : `<p class="muted"><span class="spinner"></span> ندوّر عليه في متاجر ثانية…</p>`;
     if (c.disabled) return '';
     if (c.limited) return `<p class="muted small">قارنّا كثير هالساعة، فوقّفنا المقارنة التلقائية شوي عشان المتاجر ما تحظرك.</p>${searchLinks()}`;
     const failed = c.failed && c.failed.length ? `<p class="muted small">ما قدرنا نقرأ ${esc(c.failed.join('، '))} هالمرة.</p>` : '';
@@ -266,12 +300,12 @@
       if (!c.searched || !c.searched.length) {
         return `<p class="muted">ما قدرنا نقارن مع المتاجر الثانية الحين. <button class="link" data-act="retry">جرّب مرة ثانية</button></p>${searchLinks()}`;
       }
-      return `<p class="muted">✓ ما لقينا أرخص منه في ${esc(c.searched.join('، '))}.</p>${failed}${searchLinks()}`;
+      return `${compact ? '' : `<p class="muted">✓ ما لقينا أرخص منه في ${esc(c.searched.join('، '))}.</p>`}${failed}${searchLinks()}`;
     }
     const save = state.product.price - best.price;
     return `<div class="best">
-      <div class="t"><b>أرخص عند ${esc(best.storeName)}: ${money(best.price)}</b>
-        <div class="muted" dir="auto" title="${esc(best.title)}">توفّر ${money(save)} · ${esc(best.title)}</div></div>
+      <div class="t"><b>${compact ? '' : 'أرخص عند '}${esc(best.storeName)}: ${money(best.price)}</b>
+        <div class="muted" dir="auto" title="${esc(best.title)}">${compact ? '' : `توفّر ${money(save)} · `}${esc(best.title)}</div></div>
       <button class="btn" data-act="go" data-url="${esc(best.url)}" data-store="${esc(best.store)}"
         title="${best.affiliate ? 'رابط عمولة يدعم لقطة، وما يغيّر السعر عليك' : 'رابط مباشر'}">روح له${best.affiliate ? ' 🔗' : ''}</button>
     </div><p class="muted small">${best.sameModel ? '✓ نفس رقم الموديل' : 'منتج مشابه، تأكد إنه نفس الموديل قبل لا تشتري.'}</p>${failed}${searchLinks()}`;
@@ -346,6 +380,8 @@
     send('compare', { product: p }).then((c) => {
       if (state.product && state.product.key === p.key) {
         state.compare = c || { results: [], errors: [] };
+        const b = cheapest();
+        send('tab:compare', { best: b ? { storeName: b.storeName, price: b.price, url: b.url, store: b.store, sameModel: b.sameModel } : null, searched: state.compare.searched || [] });
         render();
       }
     });
@@ -390,6 +426,8 @@
     L.displayCurrency = settings.displayCurrency;
     render();
     checkDeadline();
+    // منتج جديد ما عندنا له تاريخ: الفايدة الفورية هي "وين أرخص"، فنقارن بدون ما ينتظر ضغطة
+    if (result.deal.verdict === 'insufficient') loadExtras();
   }
 
   /** إذا الصفحة فيها عداد للعرض، نسجّله ونعرضه. */

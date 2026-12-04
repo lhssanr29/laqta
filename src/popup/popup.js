@@ -37,8 +37,19 @@ async function renderCurrent() {
       r.deal = L.analyzeDeal({ current: r.product.price, was: r.product.was, history: live.points, store: live.store, currency: r.product.currency });
       r.item = live;
     }
-    const v = L.VERDICT_LABELS[r.deal.verdict];
+    let v = L.VERDICT_LABELS[r.deal.verdict];
     const p = r.product;
+    // منتج جديد: نبدأ بالتوفير (اللي يفيد الحين)، وملاحظة "أول مرة نشوفه" تنزل تحت
+    const isNew = r.deal.verdict === 'insufficient';
+    let bestHtml = '';
+    if (isNew && r.best && r.best.price < p.price) {
+      const save = L.formatMoney(p.price - r.best.price, p.currency);
+      v = { ...v, color: '#0a7d45', emoji: '💰', text: `وفّر ${save}`, line: `${r.best.sameModel ? 'نفس المنتج' : 'منتج مشابه'} أرخص عند ${r.best.storeName}: ${L.formatMoney(r.best.price, p.currency)}` };
+      bestHtml = `<button class="btn wide ghost" id="goBest">روح له في ${esc(r.best.storeName)}</button>${r.best.sameModel ? '' : '<p class="muted small">تأكد إنه نفس الموديل قبل لا تشتري.</p>'}`;
+    } else if (isNew && r.searched && r.searched.length) {
+      v = { ...v, color: '#0f766e', emoji: '✓', text: 'ما لقينا أرخص منه', line: `قارنّاه مع ${r.searched.join('، ')}.` };
+    }
+    const newNote = isNew && v.text !== L.VERDICT_LABELS.insufficient.text ? '<p class="muted small">🆕 أول مرة نشوفه، وسجّلنا سعره. مع الوقت نقولك إذا خصمه حقيقي.</p>' : '';
     const was = p.was && p.was > p.price ? `<s>${L.formatMoney(p.was, p.currency)}</s>` : '';
     box.innerHTML = `<section class="hero" style="--v:${v.color}">
       <div class="hero-top">
@@ -50,10 +61,13 @@ async function renderCurrent() {
         </div>
       </div>
       <p class="reason">${esc(v.line)}</p>
+      ${bestHtml}
       ${extraHtml(L.verdictExtra(r.deal, p.currency))}
+      ${newNote}
       <div id="watchbox"></div>
     </section>
     ${offersHtml(r.offers)}`;
+    if (bestHtml) $('#goBest').onclick = () => send('outbound:open', { url: r.best.url, store: r.best.store }).then(() => window.close());
     renderWatch(p.key, Boolean(live ? live.watch : r.item && r.item.watch));
     return;
   }
