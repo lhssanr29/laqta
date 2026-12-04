@@ -11,7 +11,7 @@
   const L = (root.Laqta = root.Laqta || {});
 
   L.CONFIG = {
-    version: '0.4.0',
+    version: '0.4.1',
 
     // رابط المستودع على GitHub — غيّره بعد رفع المشروع
     repoUrl: 'https://github.com/lhssanr29/laqta',
@@ -39,7 +39,7 @@
     defaults: {
       theme: 'auto', // auto | light | dark
       displayCurrency: 'auto', // auto: عملة المتجر | SAR | USD
-      panelMode: 'pill', // pill: زر صغير | quiet: يظهر فقط عند صفقة مميزة أو خصم مشبوه | off: أيقونة الشريط فقط
+      panelMode: 'quiet', // pill: زر صغير | quiet: يظهر فقط عند صفقة مميزة أو خصم مشبوه | off: أيقونة الشريط فقط
       compareEnabled: true,
       notifyEnabled: true,
       affiliateEnabled: false, // لا عمولة إلا بموافقة صريحة

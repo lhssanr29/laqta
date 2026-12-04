@@ -128,8 +128,9 @@
     const stats = r && r.deal.stats;
     const watch = r && r.item.watch;
     const theme = settings.theme || 'auto';
+    // التفاصيل والأرقام مخفية تحت "ليش؟"، والأهم أول
     const main = r && mainReason(r.deal.reasons);
-    const others = r ? r.deal.reasons.filter((x) => x !== main) : [];
+    const reasons = r ? [main, ...r.deal.reasons.filter((x) => x !== main)].filter(Boolean) : [];
     const revWarn = r && r.reviews.flags.find((f) => f.level === 'bad' || f.level === 'warn');
     const best = cheapest();
     const coupons = state.coupons || [];
@@ -141,9 +142,8 @@
 
       <section class="hero" style="--v:${v.color}">
         <div class="verdict">${v.emoji} ${esc(v.text)}</div>
-        ${v.hint ? `<details class="what"><summary>وش يعني؟</summary><p>${esc(v.hint)}</p></details>` : ''}
-        ${main ? `<p class="why">${esc(main.text)}</p>` : '<span class="spinner"></span>'}
-        ${others.length ? `<details><summary>ليش؟</summary><ul class="reasons">${others.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul></details>` : ''}
+        ${r ? `<p class="why">${esc(v.line)}</p>` : '<span class="spinner"></span>'}
+        ${reasons.length ? `<details><summary>ليش؟</summary><ul class="reasons">${reasons.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul></details>` : ''}
       </section>
 
       ${renderDeadline(r)}
@@ -157,7 +157,7 @@
 
       ${renderOffers()}
 
-      ${coupons.length ? `<section>${coupons.map(renderCoupon).join('')}</section>` : state.coupons ? `<p class="muted small">🎟️ ما عندنا كوبون مؤكد لـ ${esc(state.product.storeName)} حالياً.</p>` : ''}
+      ${coupons.length ? `<section>${coupons.map(renderCoupon).join('')}</section>` : ''}
 
       ${revWarn ? `<section class="rev">⭐ ${esc(revWarn.text)}</section>` : ''}
 
@@ -218,10 +218,8 @@
   function renderDeadline(r) {
     const d = state.deadline;
     if (!d || !d.endsAt) return '';
-    const fake = r && (r.deal.verdict === 'fake' || r.deal.verdict === 'suspicious');
     const lines = [];
     if (d.resets) lines.push(`<p class="warn small">⚠️ شفنا عداد هالعرض يخلص ويرجع يتجدد${d.resets > 1 ? ` (${d.resets} مرات)` : ''}. غالباً الاستعجال وهمي.</p>`);
-    else if (fake) lines.push(`<p class="warn small">لا تستعجل: الخصم أصلاً مو حقيقي حسب سجل السعر.</p>`);
     const btn = d.remind
       ? `<span class="watching">⏰ بنذكّرك قبل ما يخلص</span><button class="link" data-act="uncountdown">إلغاء</button>`
       : `<button class="btn wide ghost" data-act="countdown">⏰ ذكّرني قبل ما يخلص العرض</button>`;

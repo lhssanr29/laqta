@@ -90,7 +90,8 @@ const DAY = 864e5;
   await panel.screenshot({ path: OUT('out-panel-light.png') });
   const text = await panel.innerText();
   console.log('panel text:\n' + text);
-  assert.match(text, /الخصم مو حقيقي/);
+  assert.match(text, /خصم وهمي/);
+  assert.match(text, /هذا سعره العادي، لا تستعجل/);
   assert.match(text, /أرخص عند نون/);
   // لا يوجد tag عمولة مُعد في config.js، فيجب ألا تظهر علامة 🔗
   assert.doesNotMatch(text, /🔗/, 'no affiliate marker when no affiliate is configured');

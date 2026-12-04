@@ -327,6 +327,11 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   chrome.alarms.create('laqta-refresh', { periodInMinutes: L.CONFIG.refreshMinutes, delayInMinutes: 5 });
   chrome.alarms.create('laqta-prune', { periodInMinutes: 24 * 60, delayInMinutes: 30 });
   await syncOptionalStoreScripts();
+  if (reason === 'update') {
+    // 0.4.1: الوضع الافتراضي صار "بس إذا فيه شي مهم" عشان ما تزعج
+    const { settings } = await chrome.storage.local.get('settings');
+    if (settings && !settings.quietDefault) await chrome.storage.local.set({ settings: { ...settings, panelMode: settings.panelMode === 'pill' ? 'quiet' : settings.panelMode, quietDefault: true } });
+  }
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') });
 });
 chrome.alarms.onAlarm.addListener((a) => {
