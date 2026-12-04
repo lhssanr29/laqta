@@ -50,7 +50,6 @@
 
     // 1) نسبة الخصم المعلنة
     if (claimedPct > 0) {
-      reasons.push({ level: 'info', text: `المتجر يعلن خصم ${claimedPct}% (من ${n(was)} إلى ${n(current)}).` });
       const inflatedThreshold = store === 'aliexpress' ? 55 : 70;
       if (claimedPct >= inflatedThreshold) {
         score -= 15;
@@ -58,8 +57,8 @@
           level: 'warn',
           text:
             store === 'aliexpress'
-              ? 'خصومات علي إكسبريس فوق 55% غالباً محسوبة من "سعر أصلي" مرفوع وهمياً — قارن بالسعر الفعلي لا بالنسبة.'
-              : 'نسبة خصم كبيرة جداً — غالباً السعر "قبل الخصم" مضخّم.',
+              ? `خصم ${claimedPct}% في علي إكسبريس غالباً محسوب من سعر مرفوع. لا تصدق النسبة، شوف السعر نفسه.`
+              : `خصم ${claimedPct}% كبير مرة. غالباً "السعر قبل الخصم" مضخّم.`,
         });
       }
     }
@@ -80,7 +79,7 @@
         score -= 30;
         reasons.push({
           level: 'bad',
-          text: `تم رفع السعر إلى ${n(recentPeak)} مؤخراً ثم "خُفّض" إلى ${n(current)}، بينما كان قبلها حوالي ${n(baseline)}. يعني السعر رجع لطبيعته فقط — خصم وهمي.`,
+          text: `رفعوا السعر لـ ${n(recentPeak)} قبل كم أسبوع، وبعدين "خفّضوه" لـ ${n(current)}. وقبلها كان حوالي ${n(baseline)}.`,
         });
       }
 
@@ -89,15 +88,15 @@
         // لا نكافئ "أقل سعر" إذا كان مجرد رجوع للسعر الطبيعي
       } else if (current <= min * 1.01) {
         score += 25;
-        reasons.push({ level: 'good', text: `هذا أقل سعر رصدناه خلال ${Math.round(stats.coverageDays)} يوم.` });
+        reasons.push({ level: 'good', text: `أرخص سعر شفناه له من ${Math.round(stats.coverageDays)} يوم.` });
       } else if (current <= med * 0.95) {
         score += 12;
-        reasons.push({ level: 'good', text: `أقل من السعر المعتاد (${n(med)}) بنسبة ${Math.round((1 - current / med) * 100)}%.` });
+        reasons.push({ level: 'good', text: `أرخص من سعره المعتاد (${n(med)}) بـ ${Math.round((1 - current / med) * 100)}%.` });
       } else if (current > med * 1.03) {
         score -= 15;
-        reasons.push({ level: 'bad', text: `السعر الحالي أعلى من المعتاد (${n(med)}). انتظر — نزل سابقاً إلى ${n(min)}.` });
+        reasons.push({ level: 'bad', text: `أغلى من سعره المعتاد (${n(med)}). نزل قبل لـ ${n(min)}، انتظر شوي.` });
       } else {
-        reasons.push({ level: 'info', text: `السعر قريب من المعتاد (${n(med)}). أقل سعر مرصود: ${n(min)}.` });
+        reasons.push({ level: 'info', text: `قريب من سعره المعتاد (${n(med)}). أرخص سعر شفناه ${n(min)}.` });
       }
 
       // ج) "السعر قبل الخصم" لم يُشاهد فعلياً
@@ -107,15 +106,15 @@
         score -= 20;
         reasons.push({
           level: 'bad',
-          text: `السعر "قبل الخصم" (${n(was)}) لم يظهر أبداً في سجلنا — أعلى سعر فعلي كان ${n(max)}. الخصم الحقيقي ${realPct}% فقط وليس ${claimedPct}%.`,
+          text: `"السعر قبل الخصم" (${n(was)}) ما شفناه أبداً. أعلى سعر فعلي كان ${n(max)}، يعني الخصم الحقيقي ${realPct}% بس مو ${claimedPct}%.`,
         });
       }
     } else {
       reasons.push({
         level: 'info',
         text: stats
-          ? `سجل الأسعار قصير (${stats.count} قراءات). فعّل "تتبع السعر" لتصير الأحكام أدق.`
-          : 'ما عندنا سجل أسعار لهذا المنتج بعد — بدأنا التسجيل من الآن. فعّل التتبع ليرصد السعر تلقائياً.',
+          ? `سجّلنا سعره ${stats.count} مرات بس. كل ما زرته أو تابعته صار الحكم أدق.`
+          : 'أول مرة نشوف هذا المنتج. من اليوم بنسجّل سعره.',
       });
     }
 
@@ -123,11 +122,11 @@
     if (season.preSeason) {
       reasons.push({
         level: 'warn',
-        text: `باقي ${Math.ceil((season.preSeason.start - now) / DAY)} يوم على ${season.preSeason.name}. بعض المتاجر ترفع الأسعار قبل المواسم — راقب قبل الشراء.`,
+        text: `باقي ${Math.ceil((season.preSeason.start - now) / DAY)} يوم على ${season.preSeason.name}. بعض المتاجر ترفع أسعارها قبل الموسم.`,
       });
       if (!enoughHistory) score -= 5;
     } else if (season.inSeason) {
-      reasons.push({ level: 'info', text: `نحن في موسم ${season.inSeason.name}. قارن بسعر ما قبل الموسم لا بالنسبة المعلنة.` });
+      reasons.push({ level: 'info', text: `حنا في ${season.inSeason.name}. قارن بسعر ما قبل الموسم، مو بنسبة الخصم.` });
     }
 
     score = Math.max(0, Math.min(100, score));
@@ -144,12 +143,12 @@
   }
 
   const VERDICT_LABELS = {
-    great: { text: 'صفقة ممتازة', color: '#0a7d45' },
-    good: { text: 'سعر جيد', color: '#2f8f4e' },
-    normal: { text: 'سعر عادي', color: '#8a6d00' },
-    suspicious: { text: 'خصم مشكوك فيه', color: '#c25b00' },
-    fake: { text: 'خصم وهمي غالباً', color: '#b3261e' },
-    insufficient: { text: 'نجمع البيانات', color: '#5f6368' },
+    great: { text: 'أرخص سعر شفناه', short: 'لقطة!', emoji: '👌', color: '#0a7d45' },
+    good: { text: 'سعر زين', short: 'سعر زين', emoji: '👍', color: '#2f8f4e' },
+    normal: { text: 'سعر عادي', short: 'عادي', emoji: '😐', color: '#8a6d00' },
+    suspicious: { text: 'الخصم فيه شي', short: 'انتبه', emoji: '🤔', color: '#c25b00' },
+    fake: { text: 'الخصم مو حقيقي', short: 'خصم وهمي', emoji: '⚠️', color: '#b3261e' },
+    insufficient: { text: 'توّنا نسجّل سعره', short: 'جديد', emoji: '👀', color: '#5f6368' },
   };
 
   /* ------------------------- تحليل التقييمات ------------------------- */
@@ -177,15 +176,15 @@
     let trust = 70;
 
     if (rating == null || !count) {
-      return { trust: null, flags: [{ level: 'info', text: 'لا توجد تقييمات كافية للتحليل.' }], complaints: [] };
+      return { trust: null, flags: [{ level: 'info', text: 'ما فيه تقييمات كافية.' }], complaints: [] };
     }
 
     if (count < 15 && rating >= 4.7) {
       trust -= 20;
-      flags.push({ level: 'warn', text: `تقييم ${rating} من ${count} مراجعات فقط — العينة صغيرة وسهل تزويرها.` });
+      flags.push({ level: 'warn', text: `تقييم ${rating} من ${count} مراجعات بس. عدد قليل وسهل يتزوّر.` });
     } else if (count >= 500) {
       trust += 10;
-      flags.push({ level: 'good', text: `عدد كبير من التقييمات (${count}) — التقييم أكثر موثوقية.` });
+      flags.push({ level: 'good', text: `${count} تقييم، عدد كبير ويعتمد عليه.` });
     }
 
     if (histogram && histogram.length === 5) {
@@ -194,12 +193,12 @@
         trust -= 20;
         flags.push({
           level: 'warn',
-          text: `توزيع مستقطب (${s5}% خمس نجوم و ${s1}% نجمة وحدة والباقي قليل) — نمط شائع عند التقييمات المدفوعة أو تفاوت الجودة بين القطع.`,
+          text: `${s5}% خمس نجوم و${s1}% نجمة وحدة والباقي قليل. هذا النمط يتكرر مع التقييمات المدفوعة أو الجودة اللي تختلف من قطعة لقطعة.`,
         });
       }
       if (s1 + s2 >= 25) {
         trust -= 10;
-        flags.push({ level: 'bad', text: `${s1 + s2}% من المشترين أعطوا نجمة أو نجمتين.` });
+        flags.push({ level: 'bad', text: `${s1 + s2}% من المشترين عطوه نجمة أو نجمتين.` });
       }
     }
 
@@ -208,7 +207,7 @@
       const generic = clean.filter((t) => t.length < 25 && GENERIC_SHORT.test(t)).length;
       if (generic / clean.length >= 0.4) {
         trust -= 10;
-        flags.push({ level: 'warn', text: `${generic} من ${clean.length} مراجعات قصيرة وعامة ("ممتاز"، "good") بلا تفاصيل.` });
+        flags.push({ level: 'warn', text: `${generic} من ${clean.length} مراجعات مجرد "ممتاز" أو "good" بدون تفاصيل.` });
       }
       const seen = new Map();
       let dupes = 0;
@@ -222,7 +221,7 @@
         trust -= dupes >= 2 ? 15 : 10;
         flags.push({
           level: dupes >= 2 ? 'bad' : 'warn',
-          text: `وجدنا ${dupes === 1 ? 'مراجعتين بنفس النص' : `${dupes + 1} مراجعات مكررة بنفس النص تقريباً`} — مؤشر على تقييمات مزيفة.`,
+          text: `لقينا ${dupes === 1 ? 'مراجعتين بنفس النص' : `${dupes + 1} مراجعات بنفس النص`}. غالباً تقييمات مزيفة.`,
         });
       }
     }
@@ -235,10 +234,10 @@
     complaints.sort((a, b) => b.count - a.count);
     if (complaints.length && complaints[0].count >= 2) {
       trust -= 5 * Math.min(3, complaints[0].count);
-      flags.push({ level: 'warn', text: `شكوى متكررة في المراجعات: ${complaints[0].label} (${complaints[0].count} مرات).` });
+      flags.push({ level: 'warn', text: `فيه ناس يشتكون: ${complaints[0].label} (${complaints[0].count} مرات).` });
     }
 
-    if (!flags.length) flags.push({ level: 'good', text: 'ما لقينا مؤشرات واضحة على تقييمات مزيفة.' });
+    if (!flags.length) flags.push({ level: 'good', text: 'التقييمات تبان طبيعية.' });
     return { trust: Math.max(0, Math.min(100, trust)), flags, complaints };
   }
 

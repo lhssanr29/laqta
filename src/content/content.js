@@ -21,6 +21,7 @@
     });
 
   const NOTABLE = new Set(['fake', 'suspicious', 'great']);
+  // لا نطلب المقارنة إلا لما تنفتح اللوحة
   const THEME_NEXT = { auto: 'dark', dark: 'light', light: 'auto' };
   const THEME_ICON = { auto: '◐', dark: '☾', light: '☀' };
 
@@ -87,6 +88,19 @@
     return true;
   }
 
+  /** أهم سبب واحد يطلع للمستخدم، والباقي تحت "ليش؟". */
+  function mainReason(reasons) {
+    return reasons.find((x) => x.level === 'bad') || reasons.find((x) => x.level === 'good') || reasons.find((x) => x.level === 'warn') || reasons[0];
+  }
+
+  function cheapest() {
+    const c = state.compare;
+    if (!c || !c.results) return null;
+    return [...c.results]
+      .filter((o) => (!o.currency || o.currency === state.product.currency) && o.price < state.product.price)
+      .sort((a, b) => a.price - b.price)[0] || null;
+  }
+
   function render() {
     if (!state.product) return;
     if (!shouldShow()) return unmount();
@@ -94,81 +108,52 @@
     const root = shadow.querySelector('.root');
     root.setAttribute('data-theme', settings.theme || 'auto');
     const { product: p, result: r } = state;
-    const verdict = r ? L.VERDICT_LABELS[r.deal.verdict] : { text: 'جاري التحليل…', color: '#5f6368' };
+    const v = r ? L.VERDICT_LABELS[r.deal.verdict] : { text: 'لحظة…', short: '…', emoji: '', color: '#5f6368' };
 
     if (!state.open) {
       root.innerHTML = `<div class="pill-wrap">
-        <button class="pill" data-act="open" aria-label="افتح لوحة لقطة: ${esc(verdict.text)}">
-          <span class="dot" style="background:${verdict.color}"></span><span class="logo">لقطة</span><span>${esc(verdict.text)}</span></button>
-        <button class="pill-x" data-act="dismiss" aria-label="إخفاء لقطة في هذه الصفحة" title="إخفاء في هذه الصفحة">×</button></div>`;
+        <button class="pill" data-act="open" aria-label="افتح لقطة: ${esc(v.text)}">
+          <span class="dot" style="background:${v.color}"></span><span class="logo">لقطة</span><span>${esc(v.short)}</span></button>
+        <button class="pill-x" data-act="dismiss" aria-label="إخفاء في هذه الصفحة" title="إخفاء في هذه الصفحة">×</button></div>`;
       return;
     }
 
     const stats = r && r.deal.stats;
     const watch = r && r.item.watch;
     const theme = settings.theme || 'auto';
-    root.innerHTML = `<div class="panel" role="dialog" aria-label="لقطة — تحليل السعر">
-      <div class="head"><span class="logo">🎯 لقطة</span>
-        <span><button data-act="theme" aria-label="تغيير المظهر" title="المظهر: ${theme === 'auto' ? 'تلقائي' : theme === 'dark' ? 'داكن' : 'فاتح'}">${THEME_ICON[theme]}</button>
+    const main = r && mainReason(r.deal.reasons);
+    const others = r ? r.deal.reasons.filter((x) => x !== main) : [];
+    const revWarn = r && r.reviews.flags.find((f) => f.level === 'bad' || f.level === 'warn');
+    const best = cheapest();
+    const coupons = state.coupons || [];
+
+    root.innerHTML = `<div class="panel" role="dialog" aria-label="لقطة">
+      <div class="head"><span class="logo">لقطة</span>
+        <span><button data-act="theme" aria-label="تغيير المظهر" title="المظهر">${THEME_ICON[theme]}</button>
         <button data-act="close" aria-label="تصغير">−</button></span></div>
 
-      <section>
-        <div class="price-row">
-          <span class="price">${money(p.price)}</span>
-          ${p.was ? `<span class="was">${money(p.was)}</span>` : ''}
-          <span class="badge" style="background:${verdict.color}">${esc(verdict.text)}</span>
-        </div>
-        ${r ? `<div class="score">مؤشر الصفقة: ${r.deal.score}/100 · <a href="${esc(L.CONFIG.repoUrl)}/blob/main/docs/TRUST.md" target="_blank" rel="noopener">كيف نحكم؟</a></div>
-        <ul class="reasons">${r.deal.reasons.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : '<span class="spinner"></span>'}
+      <section class="hero" style="--v:${v.color}">
+        <div class="verdict">${v.emoji} ${esc(v.text)}</div>
+        ${main ? `<p class="why">${esc(main.text)}</p>` : '<span class="spinner"></span>'}
+        ${others.length ? `<details><summary>ليش؟</summary><ul class="reasons">${others.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul></details>` : ''}
       </section>
 
       <section>
-        <h3>سجل السعر</h3>
         ${r ? chart(r.item.points) : ''}
-        ${stats ? `<div class="stats">
-          <div class="stat"><span>أقل سعر</span><b>${money(stats.min)}</b></div>
-          <div class="stat"><span>المعتاد</span><b>${money(stats.median)}</b></div>
-          <div class="stat"><span>أعلى سعر</span><b>${money(stats.max)}</b></div></div>` : ''}
-        <div class="row" style="margin-top:10px">
-          ${
-            watch
-              ? `<span>🔔 نتابع السعر${watch.target ? ` — هدفك ${money(watch.target)}` : ''}</span><button class="btn ghost" data-act="unwatch">إيقاف</button>`
-              : `<input type="number" min="1" step="any" inputmode="decimal" placeholder="السعر المطلوب" aria-label="السعر المطلوب" data-field="target">
-                 <button class="btn" data-act="watch">تابع السعر</button>`
-          }
-        </div>
+        ${stats ? `<div class="nums"><span>أرخص <b>${money(stats.min)}</b></span><span>المعتاد <b>${money(stats.median)}</b></span><span>أغلى <b>${money(stats.max)}</b></span></div>` : ''}
       </section>
 
-      <section>
-        <h3>نفس المنتج في متاجر ثانية</h3>
-        ${renderCompare()}
+      <section>${renderCompare(best)}</section>
+
+      ${coupons.length ? `<section>${coupons.map((c) => `<div class="coupon"><span>كوبون <code>${esc(c.code)}</code> ${esc(c.title_ar || '')}</span><button class="btn small" data-act="copy" data-code="${esc(c.code)}">نسخ</button></div>`).join('')}</section>` : ''}
+
+      ${revWarn ? `<section class="rev">⭐ ${esc(revWarn.text)}</section>` : ''}
+
+      <section class="actions">
+        ${watch ? `<span class="watching">🔔 نراقب السعر، ونعلمك إذا نزل</span><button class="link" data-act="unwatch">إلغاء</button>` : `<button class="btn wide" data-act="watch">🔔 نبّهني إذا نزل السعر</button>`}
       </section>
 
-      <section>
-        <h3>كوبونات ${esc(p.storeName)}</h3>
-        ${renderCoupons()}
-      </section>
-
-      <section>
-        <h3>تحليل التقييمات ${r && r.reviews.trust != null ? `— موثوقية ${r.reviews.trust}/100` : ''}</h3>
-        ${r ? `<ul class="reasons">${r.reviews.flags.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : ''}
-        ${
-          r && r.reviews.complaints.length
-            ? `<p class="empty">أكثر الشكاوى: ${r.reviews.complaints.slice(0, 3).map((c) => `${esc(c.label)} (${c.count})`).join('، ')}</p>`
-            : ''
-        }
-      </section>
-
-      <div class="foot">
-        🔒 بياناتك على جهازك فقط.
-        ${
-          settings.affiliateEnabled && Object.keys(L.CONFIG.affiliate).some(L.hasAffiliate)
-            ? 'الروابط المعلّمة 🔗 روابط عمولة تدعم المشروع بدون تكلفة عليك.'
-            : 'بدون روابط عمولة.'
-        }
-        <a href="${esc(reportUrl())}" target="_blank" rel="noopener">بلّغ عن حكم غلط</a> ·
-        <a href="${esc(L.CONFIG.repoUrl)}" target="_blank" rel="noopener">مفتوح المصدر</a>
-      </div>
+      <div class="foot">🔒 بياناتك في جهازك · <a href="${esc(reportUrl())}" target="_blank" rel="noopener">الحكم غلط؟</a></div>
     </div>`;
   }
 
@@ -180,47 +165,18 @@
     return `${L.CONFIG.issuesUrl}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
   }
 
-  function renderCompare() {
+  function renderCompare(best) {
     const c = state.compare;
-    if (c === null) return `<p class="empty"><span class="spinner"></span> نبحث في المتاجر الثانية…</p>`;
-    if (c.disabled) return `<p class="empty">المقارنة متوقفة من الإعدادات.</p>`;
-    const searched = c.searched && c.searched.length ? `بحثنا في: ${c.searched.map(esc).join('، ')}.` : '';
-    if (!c.results.length) {
-      const errs = c.errors && c.errors.length ? ` تعذر الوصول إلى: ${c.errors.map((e) => esc(e.storeName)).join('، ')}.` : '';
-      return `<p class="empty">ما لقينا منتج مطابق بشكل كافٍ. ${searched}${errs}</p>`;
-    }
-    const sorted = [...c.results].sort((a, b) => a.price - b.price);
-    return (
-      sorted
-        .map((o) => {
-          const sameCur = !o.currency || o.currency === state.product.currency;
-          const diff = sameCur ? state.product.price - o.price : null;
-          return `<div class="offer">
-          ${o.image ? `<img src="${esc(o.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
-          <div class="t"><div dir="auto" title="${esc(o.title)}">${esc(o.title)}</div>
-            <div class="s">${esc(o.storeName)}${o.beta ? ' (تجريبي)' : ''} · تطابق ${Math.round(o.match * 100)}%
-            ${diff > 0 ? ` · <span class="cheaper">أرخص بـ ${money(diff)}</span>` : ''}</div></div>
-          <div><div class="p">${sameCur ? money(o.price) : esc(`${o.price} ${o.currency}`)}</div>
-          <button class="btn ghost" data-act="go" data-url="${esc(o.url)}" data-store="${esc(o.store)}"
-            title="${o.affiliate ? 'رابط عمولة: يدعم لقطة بدون أي تكلفة عليك' : 'رابط مباشر'}">اذهب${o.affiliate ? ' 🔗' : ''}</button></div>
-        </div>`;
-        })
-        .join('') + `<p class="empty">النتائج "مشابهة" حسب العنوان — تأكد من الموديل والمواصفات قبل الشراء. ${searched}</p>`
-    );
-  }
-
-  function renderCoupons() {
-    const list = state.coupons;
-    if (list === null) return `<p class="empty"><span class="spinner"></span></p>`;
-    if (!list.length)
-      return `<p class="empty">ما فيه كوبونات موثّقة حالياً. ما نعرض إلا كوبونات لها مصدر. لقيت كوبون شغّال؟ <a href="${esc(L.CONFIG.repoUrl)}/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">أضفه للمجتمع</a>.</p>`;
-    return list
-      .map(
-        (c) => `<div class="coupon"><div><code>${esc(c.code)}</code><div class="empty">${esc(c.title_ar || '')}${
-          c.expires ? ` · ينتهي ${esc(c.expires)}` : ''
-        }${c.verified_at ? ` · تم التحقق ${esc(c.verified_at)}` : ''}</div></div><button class="btn" data-act="copy" data-code="${esc(c.code)}">نسخ</button></div>`
-      )
-      .join('');
+    if (c === null) return `<p class="muted"><span class="spinner"></span> ندوّر عليه في متاجر ثانية…</p>`;
+    if (c.disabled) return '';
+    if (!best) return `<p class="muted">✓ ما لقينا أرخص منه في ${c.searched && c.searched.length ? esc(c.searched.join('، ')) : 'المتاجر الثانية'}.</p>`;
+    const save = state.product.price - best.price;
+    return `<div class="best">
+      <div class="t"><b>أرخص عند ${esc(best.storeName)}: ${money(best.price)}</b>
+        <div class="muted" dir="auto" title="${esc(best.title)}">توفّر ${money(save)} · ${esc(best.title)}</div></div>
+      <button class="btn" data-act="go" data-url="${esc(best.url)}" data-store="${esc(best.store)}"
+        title="${best.affiliate ? 'رابط عمولة يدعم لقطة، وما يغيّر السعر عليك' : 'رابط مباشر'}">روح له${best.affiliate ? ' 🔗' : ''}</button>
+    </div><p class="muted small">تأكد إنه نفس الموديل قبل لا تشتري.</p>`;
   }
 
   /* ---------------- التفاعل ---------------- */
@@ -243,9 +199,7 @@
       send('settings:set', { settings: { theme: settings.theme } });
       render();
     } else if (act === 'watch') {
-      const input = shadow.querySelector('[data-field="target"]');
-      const target = L.parsePrice(input && input.value);
-      const item = await send('watch:set', { key: state.product.key, target });
+      const item = await send('watch:set', { key: state.product.key, target: null });
       if (item && state.result) state.result.item = item;
       render();
     } else if (act === 'unwatch') {
@@ -300,11 +254,12 @@
       clearTimeout(retryTimer);
     }
     if (state.product) return;
-    if (!L.productIdFromUrl(url)) return unmount();
-    const p = L.extractProduct(document, url);
+    const builtin = L.storeForUrl(url);
+    if (builtin && !L.productIdFromUrl(url)) return unmount();
+    const p = L.extractProduct(document, url, { generic: true });
     if (!p || !p.ok) {
-      // الأسعار في نون وعلي إكسبريس تظهر بعد تحميل JavaScript — نعيد المحاولة لفترة محدودة
-      if (attempt++ < 12) retryTimer = setTimeout(detect, 700 + attempt * 150);
+      // الأسعار في بعض المواقع تظهر بعد تحميل JavaScript — نعيد المحاولة لفترة محدودة
+      if (p !== null && attempt++ < 12) retryTimer = setTimeout(detect, 700 + attempt * 150);
       return;
     }
     state.product = p;

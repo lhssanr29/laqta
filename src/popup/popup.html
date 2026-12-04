@@ -8,66 +8,49 @@
 <body>
   <header>
     <img src="../../icons/icon48.png" alt="" width="28" height="28">
-    <div class="grow"><strong>لقطة</strong><div class="muted">كاشف الخصومات الوهمية</div></div>
-    <button class="icon-btn" id="themeBtn" aria-label="تغيير المظهر"></button>
+    <strong class="grow">لقطة</strong>
+    <button class="icon-btn" id="gear" aria-label="الإعدادات" aria-expanded="false">⚙︎</button>
   </header>
 
-  <nav role="tablist">
-    <button role="tab" aria-selected="true" data-tab="current">هذه الصفحة</button>
-    <button role="tab" aria-selected="false" data-tab="items">منتجاتي</button>
-    <button role="tab" aria-selected="false" data-tab="seasons">المواسم</button>
-    <button role="tab" aria-selected="false" data-tab="settings">الإعدادات</button>
-  </nav>
-
-  <main>
-    <section id="current"></section>
-    <section id="items" hidden></section>
-    <section id="seasons" hidden></section>
-    <section id="settings" hidden>
-      <fieldset>
-        <legend>المظهر</legend>
-        <div class="row">
-          <label><input type="radio" name="theme" value="auto"> تلقائي</label>
-          <label><input type="radio" name="theme" value="light"> فاتح</label>
-          <label><input type="radio" name="theme" value="dark"> داكن</label>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>ظهور اللوحة في صفحة المنتج</legend>
-        <label class="toggle"><input type="radio" name="panelMode" value="pill"> زر صغير دائماً (مطوي)</label>
-        <label class="toggle"><input type="radio" name="panelMode" value="quiet"> هادئ: يظهر فقط إذا الخصم مشبوه أو الصفقة ممتازة</label>
-        <label class="toggle"><input type="radio" name="panelMode" value="off"> مخفي: علامة على أيقونة الإضافة فقط</label>
-      </fieldset>
-      <fieldset>
-        <legend>المتاجر</legend>
-        <div id="stores"></div>
-        <label class="toggle"><input type="checkbox" data-setting="compareEnabled"> مقارنة السعر في المتاجر الثانية (عند فتح اللوحة فقط)</label>
-      </fieldset>
-      <fieldset>
-        <legend>التنبيهات والدعم</legend>
-        <label class="toggle"><input type="checkbox" id="notify"> تنبيه إذا نزل سعر منتج تتابعه</label>
-        <label class="toggle"><input type="checkbox" data-setting="affiliateEnabled"> ادعم لقطة: روابط "اذهب" تصير روابط عمولة (ما تغيّر السعر عليك أبداً، وتنعلّم بـ 🔗)</label>
-      </fieldset>
-      <fieldset>
-        <legend>بياناتك (على جهازك فقط)</legend>
-        <p class="muted" id="usage"></p>
-        <div class="row">
-          <button class="btn ghost" id="refresh">حدّث المتابَعة الآن</button>
-          <button class="btn ghost" id="export">تصدير</button>
-          <button class="btn danger" id="clear">حذف كل البيانات</button>
-        </div>
-      </fieldset>
-    </section>
+  <main id="home">
+    <div id="current"></div>
+    <h2>منتجاتي</h2>
+    <div id="items"></div>
   </main>
 
-  <footer>
-    <div id="donate"></div>
-    <div class="muted"><a id="repo" target="_blank" rel="noopener">مفتوح المصدر</a> · <a id="trust" target="_blank" rel="noopener">لماذا تثق بلقطة؟</a></div>
-  </footer>
+  <main id="settings" hidden>
+    <h2>المظهر</h2>
+    <div class="seg" role="radiogroup" aria-label="المظهر">
+      <button data-theme-set="auto">تلقائي</button><button data-theme-set="light">فاتح</button><button data-theme-set="dark">داكن</button>
+    </div>
+
+    <h2>لقطة في صفحة المنتج</h2>
+    <label class="opt"><input type="radio" name="panelMode" value="pill"> زر صغير في الزاوية</label>
+    <label class="opt"><input type="radio" name="panelMode" value="quiet"> تطلع بس إذا فيه شي مهم</label>
+    <label class="opt"><input type="radio" name="panelMode" value="off"> لا تطلع (علامة على الأيقونة بس)</label>
+
+    <h2>المتاجر</h2>
+    <p class="muted">أمازون ونون وعلي إكسبريس شغالة دائماً.</p>
+    <button class="btn wide" id="enableAll"></button>
+    <details id="storeList"><summary>كل المتاجر</summary><div id="stores"></div></details>
+
+    <h2>ثانية</h2>
+    <label class="opt"><input type="checkbox" id="notify"> نبّهني إذا نزل سعر منتج أراقبه</label>
+    <label class="opt"><input type="checkbox" data-setting="affiliateEnabled"> ادعم لقطة: روابط "روح له" تصير روابط عمولة (السعر عليك ما يتغير)</label>
+    <div class="row" style="margin-top:8px">
+      <button class="btn ghost" id="export">نسخة من بياناتي</button>
+      <button class="btn danger" id="clear">امسح كل شي</button>
+    </div>
+    <p class="muted" id="usage"></p>
+  </main>
+
+  <footer class="muted" id="season"></footer>
 
   <script src="../lib/util.js"></script>
   <script src="../lib/seasons.js"></script>
   <script src="../lib/config.js"></script>
+  <script src="../lib/stores-sa.js"></script>
+  <script src="../lib/extractors.js"></script>
   <script src="../lib/analysis.js"></script>
   <script src="popup.js"></script>
 </body>

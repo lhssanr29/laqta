@@ -4,7 +4,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   try {
     const doc = new DOMParser().parseFromString(msg.html, 'text/html');
     const L = self.Laqta;
-    const out = msg.mode === 'product' ? L.extractProduct(doc, msg.url) : L.extractSearchResults(doc, msg.store);
+    const out = msg.mode === 'product' ? L.extractProduct(doc, msg.url, { generic: true }) : L.extractSearchResults(doc, msg.store);
     sendResponse(out);
   } catch (e) {
     sendResponse(null);

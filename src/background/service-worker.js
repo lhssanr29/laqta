@@ -4,7 +4,7 @@
  * المقارنة بين المتاجر، الكوبونات، شارة الأيقونة، وتنظيف التخزين.
  * كل البيانات تبقى على جهاز المستخدم (chrome.storage.local) — لا سيرفر ولا تتبع.
  */
-importScripts('../lib/util.js', '../lib/seasons.js', '../lib/config.js', '../lib/extractors.js', '../lib/analysis.js');
+importScripts('../lib/util.js', '../lib/seasons.js', '../lib/config.js', '../lib/stores-sa.js', '../lib/extractors.js', '../lib/analysis.js');
 const L = self.Laqta;
 const DAY = L.DAY;
 
@@ -12,6 +12,7 @@ const PANEL_FILES = [
   'src/lib/util.js',
   'src/lib/seasons.js',
   'src/lib/config.js',
+  'src/lib/stores-sa.js',
   'src/lib/extractors.js',
   'src/lib/analysis.js',
   'src/content/content.js',
@@ -104,18 +105,25 @@ async function enabledStores() {
   return out;
 }
 
-/** تسجيل المحمّل الخفيف على المتاجر الاختيارية بعد موافقة المستخدم. */
+const CORE_ORIGINS = chrome.runtime.getManifest().host_permissions;
+
+/** المواقع الإضافية اللي وافق عليها المستخدم (جرير، إكسترا، المتاجر السعودية، أو أي موقع فعّله). */
+async function grantedExtraOrigins() {
+  const { origins = [] } = await chrome.permissions.getAll();
+  return origins.filter((o) => !CORE_ORIGINS.includes(o) && /^https:\/\//.test(o) && o !== 'https://*/*');
+}
+
+/** تسجيل المحمّل الخفيف على كل المواقع الإضافية المسموحة (سكربت واحد لكلها). */
 async function syncOptionalStoreScripts() {
-  const registered = await chrome.scripting.getRegisteredContentScripts();
-  for (const s of Object.values(L.STORES).filter((x) => x.optional)) {
-    const id = `laqta-loader-${s.id}`;
-    const has = registered.some((r) => r.id === id);
-    const allowed = await chrome.permissions.contains({ origins: s.origins });
-    if (allowed && !has) {
-      await chrome.scripting.registerContentScripts([{ id, matches: s.origins, js: ['src/content/loader.js'], runAt: 'document_idle' }]);
-    } else if (!allowed && has) {
-      await chrome.scripting.unregisterContentScripts({ ids: [id] });
-    }
+  const id = 'laqta-loader-extra';
+  const origins = await grantedExtraOrigins();
+  const registered = await chrome.scripting.getRegisteredContentScripts({ ids: [id] }).catch(() => []);
+  if (registered.length) await chrome.scripting.unregisterContentScripts({ ids: [id] });
+  // تنظيف نسخ قديمة (v0.2)
+  const old = (await chrome.scripting.getRegisteredContentScripts()).filter((r) => r.id.startsWith('laqta-loader-') && r.id !== id);
+  if (old.length) await chrome.scripting.unregisterContentScripts({ ids: old.map((r) => r.id) });
+  if (origins.length) {
+    await chrome.scripting.registerContentScripts([{ id, matches: origins, js: ['src/content/loader.js'], runAt: 'document_idle' }]);
   }
 }
 chrome.permissions.onAdded.addListener(syncOptionalStoreScripts);
@@ -261,9 +269,11 @@ async function refreshWatched() {
       const before = item.points.length ? item.points[item.points.length - 1].p : null;
       const updated = await recordPrice(p, 'alarm');
       const now = p.price;
+      const prevMin = item.points.length ? Math.min(...item.points.map((x) => x.p)) : null;
       const hitTarget = item.watch.target && now <= item.watch.target && (!before || before > item.watch.target);
-      const bigDrop = before && now <= before * 0.9;
-      if (canNotify && (hitTarget || bigDrop)) {
+      // بدون هدف: ننبه إذا نزل 3% أو أكثر، أو صار أرخص سعر شفناه
+      const dropped = before && (now <= before * 0.97 || (prevMin && now < prevMin));
+      if (canNotify && (hitTarget || dropped)) {
         chrome.notifications.create(`laqta|${item.key}|${Date.now()}`, {
           type: 'basic',
           iconUrl: chrome.runtime.getURL('icons/icon128.png'),
@@ -302,8 +312,9 @@ chrome.alarms.onAlarm.addListener((a) => {
 const handlers = {
   async inject(_msg, sender) {
     if (!sender.tab) return false;
-    const store = L.storeForUrl(sender.tab.url || sender.url);
-    if (!store) return false;
+    // المحمّل ما يشتغل إلا في مواقع عندنا صلاحيتها، ونتأكد مرة ثانية
+    const origin = new URL(sender.url || sender.tab.url).origin;
+    if (!(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) return false;
     await chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, files: PANEL_FILES });
     return true;
   },
@@ -374,9 +385,20 @@ const handlers = {
   },
   'stores:list': async () => {
     const enabled = new Set((await enabledStores()).map((s) => s.id));
-    return Object.values(L.STORES).map((s) => ({ id: s.id, name: s.name, optional: Boolean(s.optional), beta: Boolean(s.beta), origins: s.origins || [], enabled: enabled.has(s.id) }));
+    const big = Object.values(L.STORES).map((s) => ({ id: s.id, name: s.name, optional: Boolean(s.optional), beta: Boolean(s.beta), origins: s.origins || [], enabled: enabled.has(s.id) }));
+    const sa = [];
+    for (const s of L.SA_STORES) sa.push({ ...s, enabled: await chrome.permissions.contains({ origins: s.origins }) });
+    const known = new Set([...big.flatMap((s) => s.origins), ...sa.flatMap((s) => s.origins)]);
+    const custom = (await grantedExtraOrigins()).filter((o) => !known.has(o)).map((o) => ({ origin: o, name: o.replace(/^https:\/\/(\*\.)?/, '').replace(/\/\*$/, '') }));
+    return { big, sa, custom };
   },
   'stores:sync': () => syncOptionalStoreScripts().then(() => true),
+  /** بعد ما المستخدم يفعّل الموقع الحالي من النافذة: نشغّل لقطة فيه فوراً بدون تحديث الصفحة. */
+  async 'site:activate'({ tabId }) {
+    await syncOptionalStoreScripts();
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['src/content/loader.js'] }).catch(() => {});
+    return true;
+  },
   'refresh:now': () => refreshWatched().then(() => true),
 };
 

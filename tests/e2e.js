@@ -41,6 +41,21 @@ const DAY = 864e5;
   await welcome.setViewportSize({ width: 700, height: 1100 });
   await welcome.screenshot({ path: OUT('out-welcome.png'), fullPage: true });
   await welcome.click('[data-aff="1"]'); // المستخدم يوافق على العمولة صراحة
+
+  // المستخرج العام (سلة/زد/Shopify/WooCommerce) — نختبره داخل صفحة من الإضافة
+  const gen = await welcome.evaluate(([a, b]) => {
+    const L = window.Laqta;
+    const parse = (h) => new DOMParser().parseFromString(h, 'text/html');
+    return [
+      L.extractProduct(parse(a), 'https://www.niceonesa.com/p/oud-royal-100ml', { generic: true }),
+      L.extractProduct(parse(b), 'https://coffee-shop.sa/product/grinder/', { generic: true }),
+      L.extractProduct(parse('<html><body><h1>عن المتجر</h1></body></html>'), 'https://www.niceonesa.com/about', { generic: true }),
+    ];
+  }, [fx('generic-store.html'), fx('woo-store.html')]);
+  console.log('generic:', JSON.stringify(gen.map((g) => g && [g.ok, g.storeName, g.id, g.price, g.was, g.rating])));
+  assert.deepEqual([gen[0].ok, gen[0].storeName, gen[0].id, gen[0].price, gen[0].rating], [true, 'نايس ون', 'OUD-100', 349, 4.7]);
+  assert.deepEqual([gen[1].ok, gen[1].price, gen[1].was, gen[1].id], [true, 165, 220, '/product/grinder']);
+  assert.equal(gen[2], null, 'non-product page on a generic store is ignored');
   await welcome.close();
 
   // سجل أسعار تجريبي: السعر كان ~899 ثم رُفع إلى 1099 قبل الموسم ثم "خُفّض" إلى 899
@@ -68,15 +83,16 @@ const DAY = 864e5;
   // 4) فتح اللوحة (فاتح)
   await sw.evaluate(() => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...settings, theme: 'light' } })));
   await pill.click();
-  await page.locator('laqta-panel .offer').first().waitFor({ timeout: 15000 });
+  await page.locator('laqta-panel .best').first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(400);
   const panel = page.locator('laqta-panel .panel');
   await panel.screenshot({ path: OUT('out-panel-light.png') });
   const text = await panel.innerText();
-  assert.match(text, /خصم وهمي غالباً/);
-  // لا يوجد tag عمولة مُعد في config.js، فيجب ألا تظهر علامة 🔗 ولا ادعاء بوجود عمولة
+  console.log('panel text:\n' + text);
+  assert.match(text, /الخصم مو حقيقي/);
+  assert.match(text, /أرخص عند نون/);
+  // لا يوجد tag عمولة مُعد في config.js، فيجب ألا تظهر علامة 🔗
   assert.doesNotMatch(text, /🔗/, 'no affiliate marker when no affiliate is configured');
-  assert.match(text, /بدون روابط عمولة/);
 
   // 5) زر المظهر ← داكن
   await page.locator('laqta-panel [data-act="theme"]').click(); // light → auto
@@ -95,7 +111,8 @@ const DAY = 864e5;
   const popup = await ctx.newPage();
   await popup.setViewportSize({ width: 370, height: 640 });
   await popup.goto(`chrome-extension://${extId}/src/popup/popup.html`);
-  await popup.click('[data-tab="settings"]');
+  await popup.screenshot({ path: OUT('out-popup-home.png') });
+  await popup.click('#gear');
   await popup.waitForTimeout(500);
   await popup.screenshot({ path: OUT('out-popup-dark.png') });
 

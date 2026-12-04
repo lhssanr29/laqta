@@ -74,6 +74,37 @@
     return Object.values(STORES).find((s) => s.hostRe.test(u.hostname)) || null;
   }
 
+  /** متجر "عام": أي موقع فعّله المستخدم (سلة، زد، Shopify...) نقرأه ببيانات المنتج القياسية. */
+  function genericStore(url) {
+    let u;
+    try {
+      u = new URL(url);
+    } catch (_) {
+      return null;
+    }
+    const host = u.hostname.replace(/^www\./, '');
+    const known = L.saStoreForHost ? L.saStoreForHost(host) : null;
+    return {
+      id: known ? known.domain : host,
+      name: known ? known.name : host,
+      generic: true,
+      optional: true,
+      currency: 'SAR',
+      productUrlRe: /(?!)/,
+    };
+  }
+
+  /** فحص سريع: هل الصفحة صفحة منتج حسب البيانات القياسية؟ */
+  function isProductLike(doc) {
+    if (
+      doc.querySelector(
+        'meta[property="og:type"][content^="product"], meta[property="product:price:amount"], meta[property="og:price:amount"], [itemtype*="schema.org/Product"]'
+      )
+    )
+      return true;
+    return [...doc.querySelectorAll('script[type="application/ld+json"]')].some((s) => /"@type"\s*:\s*\[?\s*"Product"/.test(s.textContent));
+  }
+
   function productIdFromUrl(url) {
     const store = storeForUrl(url);
     if (!store) return null;
@@ -118,6 +149,7 @@
           const offers = [].concat(node.offers || [])[0] || {};
           const agg = node.aggregateRating || {};
           return {
+            sku: node.sku || node.mpn || node.productID || null,
             title: node.name || null,
             image: [].concat(node.image || [])[0] || null,
             price: L.parsePrice(offers.price ?? offers.lowPrice),
@@ -238,6 +270,8 @@
   function extractGeneric(doc, url, store) {
     const priceEl = first(doc, [
       '[data-price-type="finalPrice"]',
+      '.summary .price ins .amount', // WooCommerce (سعر بعد الخصم)
+      '.summary .price .amount',
       '[itemprop="price"]',
       '[class*="selling-price"]',
       '[class*="current-price"]',
@@ -245,7 +279,7 @@
       '[class*="final-price"]',
       '[class*="special-price"] .price',
     ]);
-    const wasEl = first(doc, ['[data-price-type="oldPrice"]', '[class*="old-price"]', '[class*="was-price"]', '[class*="strike"]']);
+    const wasEl = first(doc, ['[data-price-type="oldPrice"]', '.summary .price del .amount', '[class*="old-price"]', '[class*="was-price"]', '[class*="strike"]']);
     const id = (url.match(store.productUrlRe) || [])[1] || null;
     return {
       id,
@@ -264,9 +298,14 @@
   const PRODUCT_EXTRACTORS = { amazon: extractAmazon, noon: extractNoon, aliexpress: extractAliExpress };
 
   /** يستخرج بيانات المنتج من الصفحة مع الرجوع لـ JSON-LD عند نقص الحقول. */
-  function extractProduct(doc, url) {
-    const store = storeForUrl(url);
+  /**
+   * @param {object} [opts]
+   * @param {boolean} [opts.generic] اسمح بقراءة أي موقع غير المتاجر المعرّفة (المواقع اللي فعّلها المستخدم)
+   */
+  function extractProduct(doc, url, opts = {}) {
+    const store = storeForUrl(url) || (opts.generic ? genericStore(url) : null);
     if (!store) return null;
+    if (store.generic && !isProductLike(doc)) return null;
     const ids = productIdFromUrl(url);
     let p = {};
     try {
@@ -284,8 +323,18 @@
       p.ratingCount = p.ratingCount || ld.ratingCount;
     }
     p.title = p.title || meta(doc, 'og:title') || (doc.title || '').trim();
-    p.price = p.price || L.parsePrice(meta(doc, 'product:price:amount') || meta(doc, 'price'));
+    p.price = p.price || L.parsePrice(meta(doc, 'product:price:amount') || meta(doc, 'og:price:amount') || meta(doc, 'price'));
+    p.currency = p.currency || meta(doc, 'product:price:currency') || meta(doc, 'og:price:currency');
     p.id = p.id || (ids && ids.id);
+    if (!p.id && store.generic) {
+      // رقم المنتج: SKU من البيانات القياسية، وإلا مسار الرابط الأساسي
+      const canon = (doc.querySelector('link[rel="canonical"]') || {}).href || url;
+      let path = '';
+      try {
+        path = new URL(canon, url).pathname.replace(/\/+$/, '');
+      } catch (_) {}
+      p.id = (ld && ld.sku ? String(ld.sku) : path).slice(0, 120) || null;
+    }
     if (!p.id || !p.price) return { ok: false, store: store.id, partial: p };
     if (p.was && p.was <= p.price) p.was = null;
     return {
@@ -383,6 +432,6 @@
     return results;
   }
 
-  Object.assign(L, { STORES, storeForUrl, productIdFromUrl, extractProduct, extractSearchResults, jsonLdProduct, isAccessoryOf });
+  Object.assign(L, { STORES, storeForUrl, productIdFromUrl, extractProduct, extractSearchResults, jsonLdProduct, isAccessoryOf, isProductLike, genericStore });
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

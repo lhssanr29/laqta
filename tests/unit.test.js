@@ -60,14 +60,14 @@ test('كشف "رفع ثم تخفيض" قبل الموسم', () => {
   const history = mk(QUIET, [[90, 200], [75, 199], [60, 200], [50, 201], [30, 279], [20, 280], [10, 281], [0, 199]]);
   const r = L.analyzeDeal({ current: 199, was: 280, history, store: 'amazon', now: QUIET });
   assert.equal(r.verdict, 'fake');
-  assert.ok(r.reasons.some((x) => x.level === 'bad' && x.text.includes('رفع')));
+  assert.ok(r.reasons.some((x) => x.level === 'bad' && x.text.includes('رفعوا')));
 });
 
 test('كشف "السعر قبل الخصم" لم يُشاهد أبداً', () => {
   const history = mk(QUIET, [[60, 150], [45, 152], [30, 149], [15, 151], [0, 140]]);
   const r = L.analyzeDeal({ current: 140, was: 300, history, store: 'noon', now: QUIET });
   assert.ok(['fake', 'suspicious'].includes(r.verdict), r.verdict);
-  assert.ok(r.reasons.some((x) => x.text.includes('لم يظهر أبداً')));
+  assert.ok(r.reasons.some((x) => x.text.includes('ما شفناه أبداً')));
 });
 
 test('صفقة حقيقية: أقل سعر مرصود', () => {

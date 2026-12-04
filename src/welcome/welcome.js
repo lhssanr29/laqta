@@ -12,20 +12,14 @@ document.querySelectorAll('[data-aff]').forEach((b) => {
   };
 });
 
-document.getElementById('notify').onclick = async () => {
-  const ok = await chrome.permissions.request({ permissions: ['notifications'] });
-  await save({ notifyEnabled: ok });
-  document.getElementById('notifyDone').hidden = !ok;
+document.getElementById('stores').onclick = async () => {
+  const L = window.Laqta;
+  const origins = [...Object.values(L.STORES).filter((s) => s.optional).flatMap((s) => s.origins), ...L.SA_STORES.flatMap((s) => s.origins)];
+  const ok = await chrome.permissions.request({ origins });
+  if (ok) await send('stores:sync');
+  document.getElementById('storesDone').hidden = !ok;
 };
 
-document.querySelectorAll('input[name=theme]').forEach((r) => {
-  r.onchange = async () => {
-    document.documentElement.setAttribute('data-theme', r.value);
-    await save({ theme: r.value });
-  };
-});
 send('settings:get').then((s) => {
-  if (!s) return;
-  document.documentElement.setAttribute('data-theme', s.theme || 'auto');
-  document.querySelectorAll('input[name=theme]').forEach((r) => (r.checked = r.value === (s.theme || 'auto')));
+  if (s) document.documentElement.setAttribute('data-theme', s.theme || 'auto');
 });

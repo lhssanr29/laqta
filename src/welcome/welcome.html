@@ -18,48 +18,39 @@
 </head>
 <body>
   <img src="../../icons/icon128.png" alt="" width="56" height="56">
-  <h1>أهلاً فيك في لقطة 🎯</h1>
-  <p class="muted">أداة مفتوحة المصدر تكشف لك الخصم الوهمي قبل لا تدفع.</p>
+  <h1>هلا فيك في لقطة 🎯</h1>
+  <p class="muted">تقولك هل الخصم حقيقي ولا لا، من سجل الأسعار الفعلي.</p>
 
   <div class="card">
-    <h2>وعودنا لك</h2>
     <ul class="promise">
-      <li>سجل أسعارك ومنتجاتك محفوظة على جهازك فقط. ما عندنا سيرفر ولا حسابات.</li>
-      <li>ما نقرأ أي موقع غير المتاجر المدعومة، وجرير وإكسترا ما تشتغل إلا إذا فعّلتها بنفسك.</li>
-      <li>ما نعدّل أي رابط أو زر في صفحات المتاجر، وما نطبّق كوبونات من وراك.</li>
-      <li>كل حكم يطلع معه سببه. والكود كله مفتوح وتقدر تراجعه.</li>
-      <li>خفيفة: ما تشتغل إلا في صفحة المنتج، والمقارنة ما تبدأ إلا لما تفتح اللوحة.</li>
+      <li>بياناتك تبقى في جهازك، وما عندنا حسابات.</li>
+      <li>ما نلمس أي رابط أو زر في المتاجر.</li>
+      <li>خفيفة، وما تشتغل إلا في صفحة المنتج.</li>
     </ul>
   </div>
 
   <div class="card">
-    <h2>تبي تدعم لقطة؟ (اختياري)</h2>
-    <p>إذا وافقت، أزرار "اذهب" داخل لوحة لقطة تصير روابط عمولة تعطينا نسبة صغيرة من المتجر. <strong>السعر عليك ما يتغير أبداً</strong>، وأي رابط عمولة ينعلّم بـ 🔗. وتقدر تغير رأيك من الإعدادات في أي وقت.</p>
+    <h2>1. المتاجر</h2>
+    <p>أمازون ونون وعلي إكسبريس شغالة من الحين. تبي باقي المتاجر السعودية (جرير، إكسترا، نمشي، النهدي، ساكو…)؟</p>
+    <button class="btn" id="stores">شغّل كل المتاجر السعودية</button>
+    <span id="storesDone" class="done" hidden>تم ✓</span>
+  </div>
+
+  <div class="card">
+    <h2>2. تدعمنا؟ (اختياري)</h2>
+    <p>زر "روح له" يصير رابط عمولة يعطينا نسبة بسيطة من المتجر. <strong>السعر عليك ما يتغير</strong>، والرابط ينعلّم بـ 🔗.</p>
     <div class="choice">
-      <button class="btn" data-aff="1">أوافق، أبي أدعمكم</button>
+      <button class="btn" data-aff="1">أكيد، أدعمكم</button>
       <button class="btn ghost" data-aff="0">لا، شكراً</button>
     </div>
     <p id="affDone" class="done" hidden></p>
   </div>
 
-  <div class="card">
-    <h2>تنبيهات نزول السعر (اختياري)</h2>
-    <p>إذا تابعت منتج وحددت سعر، نرسل لك إشعار لما يوصل له.</p>
-    <button class="btn ghost" id="notify">فعّل التنبيهات</button>
-    <span id="notifyDone" class="done" hidden>تم ✓</span>
-  </div>
+  <p>خلاص! افتح أي منتج وبيطلع لك زر <strong>لقطة</strong> الصغير تحت الصفحة. والإعدادات من أيقونة لقطة فوق.</p>
 
-  <div class="card">
-    <h2>المظهر</h2>
-    <div class="row">
-      <label><input type="radio" name="theme" value="auto" checked> تلقائي</label>
-      <label><input type="radio" name="theme" value="light"> فاتح</label>
-      <label><input type="radio" name="theme" value="dark"> داكن</label>
-    </div>
-  </div>
-
-  <p>جاهز! افتح أي منتج في <strong>أمازون السعودية</strong> أو <strong>نون</strong> أو <strong>علي إكسبريس</strong>، وبيطلع لك زر لقطة الصغير أسفل الصفحة.</p>
-
+  <script src="../lib/stores-sa.js"></script>
+  <script src="../lib/util.js"></script>
+  <script src="../lib/extractors.js"></script>
   <script src="../lib/config.js"></script>
   <script src="welcome.js"></script>
 </body>
