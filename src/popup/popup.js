@@ -43,6 +43,7 @@ async function renderCurrent() {
         </div>
       </div>
       <p class="reason">${esc(v.line)}</p>
+      ${extraHtml(L.verdictExtra(r.deal, p.currency))}
       <div id="watchbox"></div>
     </section>`;
     renderWatch(p.key, Boolean(live ? live.watch : r.item && r.item.watch));
@@ -70,6 +71,13 @@ async function renderCurrent() {
     return;
   }
   box.innerHTML = '';
+}
+
+/** كان/صار ومن متى، أو تنويه قصير */
+function extraHtml(x) {
+  if (!x) return '';
+  if (x.drop) return `<div class="drop"><s>${esc(x.drop.from)}</s> ← <b>${esc(x.drop.to)}</b> <span>${esc(x.drop.since)}</span></div>`;
+  return `<p class="note">${esc(x.note)}</p>`;
 }
 
 /** زر "بلغني إذا نزل" للمنتج المفتوح */

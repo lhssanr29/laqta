@@ -150,3 +150,10 @@ footer {
 .lg { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .lg:last-child { border-bottom: 0; }
 .lg p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+
+/* كان/صار + التنويه تحت الحكم */
+.drop { margin-top: 8px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.drop s { color: var(--muted); }
+.drop b { color: var(--good); font-weight: 800; }
+.drop span { color: var(--muted); font-size: 12px; margin-inline-start: 4px; }
+.note { margin: 10px 0 0; font-size: 12.5px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--v) 10%, var(--surface)); }

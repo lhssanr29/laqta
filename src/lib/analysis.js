@@ -73,6 +73,7 @@
 
     let inflated = false;
     let misleadingWas = false;
+    let realPct = null;
     if (enoughHistory) {
       const { min, max, median: med } = stats;
 
@@ -109,7 +110,7 @@
 
       // ج) "السعر قبل الخصم" لم يُشاهد فعلياً
       if (was && stats.coverageDays >= 14 && max < was * 0.95) {
-        const realPct = Math.max(0, Math.round((1 - current / max) * 100));
+        realPct = Math.max(0, Math.round((1 - current / max) * 100));
         misleadingWas = realPct < 15;
         score -= 20;
         reasons.push({
@@ -148,15 +149,62 @@
     else if (score < 40) verdict = 'suspicious';
     else verdict = 'normal';
 
-    return { verdict, score, claimedPct, stats, reasons };
+    // متى نزل للسعر الحالي؟ نرجع في السجل لين نلقى سعر أعلى منه بوضوح
+    let drop = null;
+    if (stats) {
+      const pts = stats.points;
+      let i = pts.length;
+      while (i > 0 && pts[i - 1].p <= current * 1.01) i--;
+      if (i > 0 && i < pts.length && pts[i - 1].p > current * 1.02) drop = { from: pts[i - 1].p, to: current, since: pts[i].t };
+    }
+    const facts = stats ? { median: stats.median, min: stats.min, max: stats.max, claimedPct, realPct, drop } : { claimedPct, realPct, drop };
+    return { verdict, score, claimedPct, stats, reasons, facts };
+  }
+
+  /** "من يوم الثلاثاء ٢ ديسمبر" / "من اليوم" / "من أمس" */
+  function sinceText(t, now = Date.now()) {
+    const day = (x) => new Date(x).toDateString();
+    if (day(t) === day(now)) return 'من اليوم';
+    if (day(t) === day(now - DAY)) return 'من أمس';
+    const d = new Date(t).toLocaleDateString('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long' });
+    return `من يوم ${d.replace('،', '')}`;
+  }
+
+  /**
+   * اللي يطلع تحت الحكم: للسعر الزين "كان/صار ومن متى"، وللسعر العادي والخصم المبالغ فيه تنويه قصير.
+   * @returns {{drop?:{from:string,to:string,since:string}, note?:string}|null}
+   */
+  function verdictExtra(deal, currency = 'SAR', now = Date.now()) {
+    if (!deal) return null;
+    const f = deal.facts || {};
+    const m = (v) => L.formatMoney(v, currency);
+    // داخل الجملة: "٨٩٩ ريال" أسهل من "٨٩٩ ر.س.،"
+    const mt = (v) => m(v).replace(/ر\.س\./, 'ريال');
+    if ((deal.verdict === 'good' || deal.verdict === 'great') && f.drop)
+      return { drop: { from: m(f.drop.from), to: m(f.drop.to), since: sinceText(f.drop.since, now) } };
+    if (deal.verdict === 'normal') {
+      const cur = f.drop ? f.drop.to : deal.stats && deal.stats.last && deal.stats.last.p;
+      const lower = f.min && cur && f.min < cur * 0.98;
+      return {
+        note: lower
+          ? `تنويه: ينباع عادةً بحوالي ${mt(f.median)}، ونزل قبل لـ ${mt(f.min)}، فإذا مو مستعجل اضغط 🔔 ونقولك إذا نزل.`
+          : 'تنويه: هذا سعره من فترة. إذا مو مستعجل، اضغط 🔔 ونقولك إذا نزل.',
+      };
+    }
+    if (deal.verdict === 'suspicious') {
+      if (f.realPct != null && f.claimedPct) return { note: `تنويه: الخصم الحقيقي ${f.realPct}% بس، مو ${f.claimedPct}% زي ما يقول المتجر.` };
+      if (f.claimedPct) return { note: `تنويه: خصم ${f.claimedPct}% غالباً محسوب من سعر مرفوع. قارن السعر نفسه، مو النسبة.` };
+      return { note: 'تنويه: السعر مو أرخص من المعتاد زي ما يبيّن. قارن قبل تشتري.' };
+    }
+    return null;
   }
 
   const VERDICT_LABELS = {
     // text: عنوان قصير · line: جملة وحدة بسيطة تكفي المستخدم بدون شرح
     great: { text: 'لقطة!', short: 'لقطة!', emoji: '👌', color: '#0a7d45', line: 'أرخص سعر شفناه له. وقت ممتاز تشتري.' },
     good: { text: 'سعر زين', short: 'سعر زين', emoji: '👍', color: '#2f8f4e', line: 'أرخص من سعره المعتاد.' },
-    normal: { text: 'سعر عادي', short: 'عادي', emoji: '😐', color: '#8a6d00', line: 'هذا سعره المعتاد، ما فيه توفير.' },
-    suspicious: { text: 'خصم مبالغ فيه', short: 'انتبه', emoji: '🤔', color: '#c25b00', line: 'التوفير الحقيقي أقل من المكتوب.' },
+    normal: { text: 'سعر عادي', short: 'عادي', emoji: '😐', color: '#8a6d00', line: 'سعره المعتاد، ما فيه خصم حقيقي.' },
+    suspicious: { text: 'خصم مبالغ فيه', short: 'انتبه', emoji: '🤔', color: '#c25b00', line: 'فيه خصم، بس أقل من اللي مكتوب.' },
     fake: { text: 'خصم وهمي', short: 'خصم وهمي', emoji: '⚠️', color: '#b3261e', line: 'هذا سعره العادي، لا تستعجل.' },
     insufficient: { text: 'منتج جديد', short: 'جديد', emoji: '👀', color: '#5f6368', line: 'أول مرة نشوفه. اضغط 🔔 ونقولك إذا نزل.' },
   };
@@ -251,6 +299,6 @@
     return { trust: Math.max(0, Math.min(100, trust)), flags, complaints };
   }
 
-  Object.assign(L, { priceStats, analyzeDeal, analyzeReviews, VERDICT_LABELS });
+  Object.assign(L, { priceStats, analyzeDeal, analyzeReviews, verdictExtra, sinceText, VERDICT_LABELS });
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

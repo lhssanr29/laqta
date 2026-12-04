@@ -142,3 +142,24 @@ test('عملة العرض: ريال ↔ دولار بالسعر الثابت، �
   assert.deepEqual(L.convertMoney(10, 'USD'), [10, 'USD']);
   assert.ok(L.analyzeDeal({ current: 140, was: 300, history: hist, store: 'noon', now: QUIET }).reasons.some((x) => x.text.includes('(300)')));
 });
+
+test('تحت الحكم: سعر زين = كان/صار ومن متى، عادي ومبالغ فيه = تنويه', () => {
+  L.displayCurrency = 'auto';
+  // سعر زين: كان حوالي 1000 ونزل لـ 899 قبل يومين
+  const good = mk(QUIET, [[60, 1000], [45, 1005], [30, 999], [10, 1000], [2, 899], [0, 899]]);
+  const g = L.analyzeDeal({ current: 899, history: good, store: 'amazon', now: QUIET });
+  assert.ok(['good', 'great'].includes(g.verdict), g.verdict);
+  const gx = L.verdictExtra(g, 'SAR', QUIET.getTime());
+  assert.ok(gx.drop, JSON.stringify(gx));
+  assert.match(gx.drop.from, /1,?000|١٬?٠٠٠/);
+  assert.match(gx.drop.since, /^من يوم /);
+  // سعر عادي: تنويه فيه السعر المعتاد
+  const normal = mk(QUIET, [[60, 500], [45, 450], [30, 500], [15, 505], [0, 500]]);
+  const nr = L.analyzeDeal({ current: 500, history: normal, store: 'amazon', now: QUIET });
+  assert.equal(nr.verdict, 'normal');
+  assert.match(L.verdictExtra(nr, 'SAR', QUIET.getTime()).note, /^تنويه: ينباع عادةً/);
+  // خصم مبالغ فيه: الخصم الحقيقي مقابل المكتوب
+  const sus = L.analyzeDeal({ current: 20, was: 90, history: [], store: 'aliexpress', now: QUIET });
+  if (sus.verdict === 'suspicious') assert.match(L.verdictExtra(sus).note, /78%/);
+  assert.equal(L.sinceText(QUIET.getTime(), QUIET.getTime()), 'من اليوم');
+});

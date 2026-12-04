@@ -108,6 +108,13 @@
       .sort((a, b) => (b.sameModel ? 1 : 0) - (a.sameModel ? 1 : 0) || a.price - b.price)[0] || null;
   }
 
+  /** كان/صار ومن متى، أو تنويه قصير */
+  function extraHtml(x) {
+    if (!x) return '';
+    if (x.drop) return `<div class="drop"><s>${esc(x.drop.from)}</s> ← <b>${esc(x.drop.to)}</b> <span>${esc(x.drop.since)}</span></div>`;
+    return `<p class="note">${esc(x.note)}</p>`;
+  }
+
   function render() {
     if (!state.product) return;
     if (!shouldShow()) return unmount();
@@ -142,7 +149,7 @@
 
       <section class="hero" style="--v:${v.color}">
         <div class="verdict">${v.emoji} ${esc(v.text)}</div>
-        ${r ? `<p class="why">${esc(v.line)}</p>` : '<span class="spinner"></span>'}
+        ${r ? `<p class="why">${esc(v.line)}</p>${extraHtml(L.verdictExtra(r.deal, p.currency))}` : '<span class="spinner"></span>'}
         ${reasons.length ? `<details><summary>ليش؟</summary><ul class="reasons">${reasons.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul></details>` : ''}
       </section>
 
