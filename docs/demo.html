@@ -1,0 +1,641 @@
+<title>جرّب لقطة</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a hands-on demo of a shopping tool
+   IDEA a store product page with the Laqta panel living on it, exactly as in Chrome
+   PICTURE the product card + the real panel, driven by the real analysis engine
+   COLOUR white/near-black ground, teal #0f766e accent, verdict colours red/amber/green
+   TYPE IBM Plex Sans Arabic throughout
+   LAYOUT laptop: product left, panel right; phone: chips, product, panel stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#17181b,#f1f1f3);--muted:light-dark(#5f636b,#a1a1aa);--line:light-dark(#e6e7ea,#2e2e33);--card:light-dark(#f5f6f7,#1e1e22);--accent:light-dark(#0f766e,#2dd4bf);--accent-fg:light-dark(#fff,#0b1f1d);--good:light-dark(#0a7d45,#4ade80);--warn:light-dark(#b45309,#fbbf24);--bad:light-dark(#b3261e,#f87171);--info:light-dark(#475569,#94a3b8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+.lead{color:var(--muted);margin:0 0 18px;max-width:60ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;min-height:44px}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:24px;align-items:start}
+.store{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.store-bar{background:var(--card);padding:10px 14px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.prod{display:grid;grid-template-columns:180px minmax(0,1fr);gap:18px;padding:18px}
+.img{aspect-ratio:1;border-radius:12px;background:var(--card);display:grid;place-items:center}
+.img svg{width:80%;height:80%}
+.ptitle{font-weight:700;font-size:18px;margin:0 0 6px}
+.stars{color:#e8a200;font-size:14px}
+.sprice{font-size:28px;font-weight:700;margin-top:8px}
+.sprice s{font-size:16px;color:var(--muted);font-weight:400;margin-inline-start:8px}
+.sale{display:inline-block;background:#d7263d;color:#fff;font-size:13px;font-weight:700;border-radius:6px;padding:2px 8px;margin-top:6px}
+.buy{margin-top:12px;display:inline-block;background:#ffb703;color:#1b1b1b;border-radius:999px;padding:9px 22px;font-weight:700;font-size:14px}
+.note{font-size:13px;color:var(--muted);padding:0 18px 16px}
+/* panel — same look as the extension */
+.panel{border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.12);background:var(--bg);font-size:14px;line-height:1.55}
+.head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:700}
+.head span{color:var(--muted);font-weight:400;font-size:12px}
+section.s{padding:12px 14px;border-bottom:1px solid var(--line)}
+section.s:last-child{border-bottom:0}
+h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600}
+.prow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.price{font-size:22px;font-weight:700}
+.was{color:var(--muted);text-decoration:line-through}
+.badge{display:inline-flex;padding:4px 10px;border-radius:999px;font-weight:700;color:#fff;font-size:13px}
+.score{color:var(--muted);font-size:12px}
+ul.r{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+ul.r li{padding-inline-start:16px;position:relative}
+ul.r li::before{content:"";position:absolute;inset-inline-start:2px;top:.62em;width:8px;height:8px;border-radius:50%;background:var(--info)}
+ul.r li.good::before{background:var(--good)}ul.r li.warn::before{background:var(--warn)}ul.r li.bad::before{background:var(--bad)}
+.fig{position:relative;height:130px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.stat{background:var(--card);border-radius:10px;padding:6px 8px;font-size:12px;color:var(--muted)}
+.stat b{display:block;color:var(--ink);font-size:14px;white-space:nowrap}
+.offer{display:flex;justify-content:space-between;gap:10px;background:var(--card);border-radius:10px;padding:8px 10px;margin-bottom:6px;align-items:center}
+.offer .t{font-size:13px}.offer .m{font-size:12px;color:var(--muted)}.cheap{color:var(--good);font-weight:700}
+.offer b{white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:n}
+.step{background:var(--card);border-radius:14px;padding:16px}
+.step b{display:block;font-size:17px;margin-bottom:4px}
+.step code{direction:ltr;display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px}
+h2{font-size:24px;margin:0 0 6px}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.prod{grid-template-columns:96px minmax(0,1fr)}.ptitle{font-size:16px}.sprice{font-size:22px}}
+</style>
+<script>document.documentElement.dir="rtl";document.documentElement.lang="ar";</script>
+<div dir="rtl" lang="ar">
+<div class="band"><div class="wrap">
+  <h1>جرّب لقطة</h1>
+  <p class="lead">اختر منتج وشوف كيف تحكم لقطة على الخصم. هذا نفس محرك الكشف الموجود في الإضافة، شغّال على سجلات أسعار تجريبية.</p>
+  <div class="chips" role="group" aria-label="اختر منتج">
+    <button class="chip" data-i="0" aria-pressed="true">سماعة: خصم وهمي</button>
+    <button class="chip" data-i="1">قلاية هوائية: صفقة حقيقية</button>
+    <button class="chip" data-i="2">ساعة من علي إكسبريس: خصم 78%</button>
+    <button class="chip" data-i="3">منتج جديد بدون سجل</button>
+  </div>
+  <div class="stage">
+    <div class="store">
+      <div class="store-bar"><span>متجر تجريبي</span><span>🛒 السلة</span></div>
+      <div class="prod">
+        <div class="img" id="pimg"></div>
+        <div>
+          <p class="ptitle" id="ptitle"></p>
+          <div class="stars" id="pstars"></div>
+          <div class="sprice" id="pprice"></div>
+          <div class="sale" id="psale"></div><br>
+          <span class="buy">أضف للسلة</span>
+        </div>
+      </div>
+      <p class="note">صفحة متجر وهمية للعرض فقط. الأسعار والسجلات أمثلة.</p>
+    </div>
+    <div class="panel" aria-live="polite" id="panel"></div>
+  </div>
+</div></div>
+
+<div class="band" style="background:var(--card)"><div class="wrap">
+  <h2>ثبّتها على Chrome بالكمبيوتر</h2>
+  <p class="lead">الإضافة الحقيقية تشتغل على Chrome وEdge وBrave بالكمبيوتر. متصفحات الجوال ما تدعم الإضافات.</p>
+  <div class="steps">
+    <div class="step"><b>1. نزّل الملف</b>نزّل <code>laqta.zip</code> من المحادثة، وفك الضغط في مجلد.</div>
+    <div class="step"><b>2. افتح الإضافات</b>اكتب <code>chrome://extensions</code> في شريط العنوان، وفعّل "وضع المطوّر" من الزاوية.</div>
+    <div class="step"><b>3. حمّلها</b>اضغط "Load unpacked" واختر المجلد. بعدها افتح أي منتج في amazon.sa أو نون أو علي إكسبريس.</div>
+  </div>
+</div></div>
+
+</div>
+<script>/*
+ * لقطة — أدوات عامة مشتركة بين كل أجزاء الإضافة.
+ * ملف "classic script" يضيف دواله على globalThis.Laqta حتى يعمل في
+ * content scripts و service worker و offscreen و Node (للاختبارات).
+ */
+(function (root) {
+  const L = (root.Laqta = root.Laqta || {});
+
+  const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+  const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+  /** يحوّل الأرقام العربية/الفارسية إلى لاتينية ويوحّد الفواصل. */
+  function normalizeDigits(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/[٠-٩]/g, (d) => String(ARABIC_DIGITS.indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String(PERSIAN_DIGITS.indexOf(d)))
+      .replace(/٫/g, '.') // فاصلة عشرية عربية
+      .replace(/٬/g, ',') // فاصل آلاف عربي
+      .replace(/ |‏|‎| /g, ' ');
+  }
+
+  const CURRENCY_PATTERNS = [
+    ['SAR', /SAR|ر\.?\s?س|ريال|﷼/i],
+    ['AED', /AED|د\.?\s?إ|درهم/i],
+    ['EGP', /EGP|ج\.?\s?م|جنيه/i],
+    ['KWD', /KWD|د\.?\s?ك/i],
+    ['USD', /US\s?\$|USD|\$/],
+    ['EUR', /€|EUR/],
+  ];
+
+  function detectCurrency(str) {
+    const s = normalizeDigits(str);
+    for (const [code, re] of CURRENCY_PATTERNS) if (re.test(s)) return code;
+    return null;
+  }
+
+  /**
+   * يستخرج رقم السعر من نص مثل "SAR 1,299.00" أو "١٬٢٩٩٫٠٠ ر.س" أو "1.299,00 €".
+   * يرجع null إذا لم يجد رقماً منطقياً.
+   */
+  function parsePrice(input) {
+    if (input == null) return null;
+    if (typeof input === 'number') return Number.isFinite(input) && input > 0 ? input : null;
+    let s = normalizeDigits(input).replace(/\s+/g, ' ');
+    const m = s.match(/\d[\d.,\s]*/);
+    if (!m) return null;
+    let num = m[0].replace(/\s/g, '');
+    const lastDot = num.lastIndexOf('.');
+    const lastComma = num.lastIndexOf(',');
+    if (lastDot !== -1 && lastComma !== -1) {
+      // الفاصل الأخير هو الفاصلة العشرية
+      if (lastComma > lastDot) num = num.replace(/\./g, '').replace(',', '.');
+      else num = num.replace(/,/g, '');
+    } else if (lastComma !== -1) {
+      // "1,299" آلاف ، "12,50" عشري
+      const decimals = num.length - lastComma - 1;
+      num = decimals === 3 || (num.match(/,/g) || []).length > 1 ? num.replace(/,/g, '') : num.replace(',', '.');
+    } else if ((num.match(/\./g) || []).length > 1) {
+      num = num.replace(/\./g, '');
+    }
+    num = num.replace(/[.,]$/, '');
+    const v = parseFloat(num);
+    return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null;
+  }
+
+  const STOP_WORDS = new Set(
+    (
+      'the a an and or for with of in on to by from new 2024 2025 2026 2027 pcs pc set pack ' +
+      'من في على مع و او أو الى إلى عن هذا هذه جديد جديدة اصلي أصلي لون مقاس قطعة قطع'
+    ).split(' ')
+  );
+
+  /** يقسّم عنوان المنتج إلى كلمات مفتاحية للمطابقة والبحث. */
+  function tokenize(title) {
+    return normalizeDigits(title || '')
+      .toLowerCase()
+      .replace(/[()[\]{}|,،؛;:!?"'“”«»/\\+*_–—-]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 1 && !STOP_WORDS.has(w));
+  }
+
+  function similarity(a, b) {
+    const A = new Set(tokenize(a));
+    const B = new Set(tokenize(b));
+    if (!A.size || !B.size) return 0;
+    let inter = 0;
+    for (const w of A) if (B.has(w)) inter++;
+    // نسبة التغطية من العنوان الأقصر — العناوين في المتاجر تختلف كثيراً في الطول
+    return inter / Math.min(A.size, B.size);
+  }
+
+  /** يبني نص بحث قصير من العنوان (أول الكلمات المهمة: الماركة + الموديل غالباً). */
+  function searchQueryFromTitle(title, maxWords = 7) {
+    return tokenize(title).slice(0, maxWords).join(' ');
+  }
+
+  function median(arr) {
+    if (!arr.length) return null;
+    const s = [...arr].sort((x, y) => x - y);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  }
+
+  function formatMoney(value, currency = 'SAR', locale = 'ar-SA') {
+    if (value == null) return '—';
+    try {
+      return new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+        minimumFractionDigits: value >= 100 || Number.isInteger(value) ? 0 : 2,
+        maximumFractionDigits: value >= 100 ? 0 : 2,
+      }).format(value);
+    } catch (_) {
+      return `${value.toFixed(2)} ${currency}`;
+    }
+  }
+
+  const DAY = 24 * 60 * 60 * 1000;
+
+  Object.assign(L, {
+    normalizeDigits,
+    detectCurrency,
+    parsePrice,
+    tokenize,
+    similarity,
+    searchQueryFromTitle,
+    median,
+    formatMoney,
+    DAY,
+  });
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = L;
+})(typeof globalThis !== 'undefined' ? globalThis : self);
+
+/*
+ * لقطة — تقويم مواسم التخفيضات في السعودية والخليج.
+ * المواسم الهجرية (رمضان، العيدين) تُحسب بتقويم أم القرى عبر Intl
+ * فلا نحتاج تحديث التواريخ يدوياً كل سنة.
+ */
+(function (root) {
+  const L = (root.Laqta = root.Laqta || {});
+  const DAY = 24 * 60 * 60 * 1000;
+
+  let hijriFmt = null;
+  function hijri(date) {
+    try {
+      hijriFmt =
+        hijriFmt ||
+        new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', timeZone: 'Asia/Riyadh' });
+      const parts = hijriFmt.formatToParts(date);
+      return {
+        month: Number(parts.find((p) => p.type === 'month').value),
+        day: Number(parts.find((p) => p.type === 'day').value),
+      };
+    } catch (_) {
+      return null; // متصفح بدون دعم التقويم الهجري
+    }
+  }
+
+  /** أول يوم (من اليوم وحتى horizon يوماً) يحقق الشرط الهجري. */
+  function nextHijri(now, predicate, horizon = 400) {
+    for (let i = 0; i <= horizon; i++) {
+      const d = new Date(now.getTime() + i * DAY);
+      const h = hijri(d);
+      if (h && predicate(h)) return d;
+    }
+    return null;
+  }
+
+  function utcDate(y, m, d) {
+    return new Date(Date.UTC(y, m, d, 12));
+  }
+
+  /** الجمعة السوداء/البيضاء: اليوم التالي لرابع خميس في نوفمبر. */
+  function blackFriday(year) {
+    const nov1 = utcDate(year, 10, 1);
+    const firstThu = 1 + ((4 - nov1.getUTCDay() + 7) % 7);
+    return utcDate(year, 10, firstThu + 21 + 1);
+  }
+
+  function nextFixed(now, month, day) {
+    let d = utcDate(now.getUTCFullYear(), month, day);
+    if (d.getTime() + 3 * DAY < now.getTime()) d = utcDate(now.getUTCFullYear() + 1, month, day);
+    return d;
+  }
+
+  /** قائمة المواسم القادمة مع تاريخ البداية ومدة الموسم بالأيام. */
+  function upcomingSeasons(now = new Date()) {
+    const list = [];
+    let bf = blackFriday(now.getUTCFullYear());
+    if (bf.getTime() + 10 * DAY < now.getTime()) bf = blackFriday(now.getUTCFullYear() + 1);
+    list.push({ id: 'white_friday', name: 'الجمعة البيضاء / الصفراء', start: new Date(bf.getTime() - 7 * DAY), days: 11 });
+    list.push({ id: '11_11', name: 'عروض 11.11 (علي إكسبريس)', start: nextFixed(now, 10, 11), days: 2 });
+    list.push({ id: 'founding_day', name: 'يوم التأسيس', start: nextFixed(now, 1, 22), days: 3 });
+    list.push({ id: 'national_day', name: 'اليوم الوطني', start: nextFixed(now, 8, 20), days: 6 });
+
+    const ramadan = nextHijri(now, (h) => h.month === 9 && h.day === 1) || nextHijri(now, (h) => h.month === 9);
+    if (ramadan) list.push({ id: 'ramadan', name: 'رمضان', start: ramadan, days: 30 });
+    const adha = nextHijri(now, (h) => h.month === 12 && h.day === 1);
+    if (adha) list.push({ id: 'eid_adha', name: 'عيد الأضحى', start: adha, days: 13 });
+
+    // إذا كنا داخل رمضان الآن، نضيفه كموسم جارٍ
+    const h = hijri(now);
+    if (h && h.month === 9) list.push({ id: 'ramadan', name: 'رمضان', start: new Date(now.getTime() - (h.day - 1) * DAY), days: 30 });
+
+    return list.sort((a, b) => a.start - b.start);
+  }
+
+  /**
+   * حالة الموسم الآن: داخل موسم؟ قبل موسم بأيام قليلة (فترة يكثر فيها رفع الأسعار)؟
+   * @returns {{inSeason: object|null, preSeason: object|null, daysToNext: number|null, next: object|null}}
+   */
+  function seasonContext(now = new Date(), preWindowDays = 30) {
+    const seasons = upcomingSeasons(now);
+    let inSeason = null;
+    let preSeason = null;
+    let next = null;
+    for (const s of seasons) {
+      const startMs = s.start.getTime();
+      const endMs = startMs + s.days * DAY;
+      if (now.getTime() >= startMs && now.getTime() <= endMs) inSeason = inSeason || s;
+      else if (startMs > now.getTime()) {
+        next = next || s;
+        if (startMs - now.getTime() <= preWindowDays * DAY) preSeason = preSeason || s;
+      }
+    }
+    const daysToNext = next ? Math.ceil((next.start.getTime() - now.getTime()) / DAY) : null;
+    return { inSeason, preSeason, next, daysToNext };
+  }
+
+  Object.assign(L, { upcomingSeasons, seasonContext, blackFriday });
+  if (typeof module !== 'undefined' && module.exports) module.exports = L;
+})(typeof globalThis !== 'undefined' ? globalThis : self);
+
+/*
+ * لقطة — محرك كشف الخصومات الوهمية وتحليل التقييمات.
+ * قواعد شفافة وقابلة للاختبار (بدون ذكاء اصطناعي) — كل حكم يأتي مع أسبابه.
+ */
+(function (root) {
+  const L = (root.Laqta = root.Laqta || {});
+  const DAY = 24 * 60 * 60 * 1000;
+  const median = (a) => L.median(a);
+  // تنسيق الأرقام داخل النصوص: بدون كسور للأسعار الكبيرة
+  const n = (v) => (v == null ? '—' : v >= 100 ? String(Math.round(v)) : String(Math.round(v * 100) / 100));
+
+  /**
+   * إحصائيات السعر خلال نافذة زمنية.
+   * @param {{t:number,p:number}[]} points
+   */
+  function priceStats(points, now = Date.now(), windowDays = 90) {
+    const pts = (points || []).filter((x) => x && x.p > 0 && now - x.t <= windowDays * DAY).sort((a, b) => a.t - b.t);
+    if (!pts.length) return null;
+    const prices = pts.map((x) => x.p);
+    return {
+      count: pts.length,
+      min: Math.min(...prices),
+      max: Math.max(...prices),
+      median: median(prices),
+      first: pts[0],
+      last: pts[pts.length - 1],
+      coverageDays: (pts[pts.length - 1].t - pts[0].t) / DAY,
+      points: pts,
+    };
+  }
+
+  /**
+   * يحكم على الخصم الحالي.
+   * @param {object} p
+   * @param {number} p.current  السعر الحالي
+   * @param {number|null} p.was السعر "قبل الخصم" الذي يعرضه المتجر
+   * @param {{t:number,p:number}[]} p.history سجل الأسعار المرصود
+   * @param {string} p.store amazon|noon|aliexpress
+   * @param {Date} [p.now]
+   */
+  function analyzeDeal({ current, was = null, history = [], store = '', now = new Date() }) {
+    const nowMs = now.getTime();
+    const reasons = []; // {level: good|warn|bad|info, text}
+    let score = 50;
+
+    const claimedPct = was && current && was > current ? Math.round((1 - current / was) * 100) : 0;
+    const stats = priceStats(history, nowMs, 120);
+    const enoughHistory = stats && stats.count >= 3 && stats.coverageDays >= 7;
+    const season = L.seasonContext ? L.seasonContext(now) : {};
+
+    // 1) نسبة الخصم المعلنة
+    if (claimedPct > 0) {
+      reasons.push({ level: 'info', text: `المتجر يعلن خصم ${claimedPct}% (من ${n(was)} إلى ${n(current)}).` });
+      const inflatedThreshold = store === 'aliexpress' ? 55 : 70;
+      if (claimedPct >= inflatedThreshold) {
+        score -= 15;
+        reasons.push({
+          level: 'warn',
+          text:
+            store === 'aliexpress'
+              ? 'خصومات علي إكسبريس فوق 55% غالباً محسوبة من "سعر أصلي" مرفوع وهمياً — قارن بالسعر الفعلي لا بالنسبة.'
+              : 'نسبة خصم كبيرة جداً — غالباً السعر "قبل الخصم" مضخّم.',
+        });
+      }
+    }
+
+    let inflated = false;
+    let misleadingWas = false;
+    if (enoughHistory) {
+      const { min, max, median: med } = stats;
+
+      // أ) رفع السعر ثم "تخفيضه" (أشهر حيلة قبل المواسم)
+      const pts = stats.points;
+      const recent = pts.filter((x) => nowMs - x.t <= 45 * DAY);
+      const older = pts.filter((x) => nowMs - x.t > 45 * DAY);
+      const baseline = older.length >= 2 ? median(older.map((x) => x.p)) : null;
+      const recentPeak = recent.length ? Math.max(...recent.map((x) => x.p)) : null;
+      if (baseline && recentPeak && recentPeak >= baseline * 1.1 && current >= baseline * 0.97) {
+        inflated = true;
+        score -= 30;
+        reasons.push({
+          level: 'bad',
+          text: `تم رفع السعر إلى ${n(recentPeak)} مؤخراً ثم "خُفّض" إلى ${n(current)}، بينما كان قبلها حوالي ${n(baseline)}. يعني السعر رجع لطبيعته فقط — خصم وهمي.`,
+        });
+      }
+
+      // ب) مقارنة بأقل سعر وبالمعتاد
+      if (inflated) {
+        // لا نكافئ "أقل سعر" إذا كان مجرد رجوع للسعر الطبيعي
+      } else if (current <= min * 1.01) {
+        score += 25;
+        reasons.push({ level: 'good', text: `هذا أقل سعر رصدناه خلال ${Math.round(stats.coverageDays)} يوم.` });
+      } else if (current <= med * 0.95) {
+        score += 12;
+        reasons.push({ level: 'good', text: `أقل من السعر المعتاد (${n(med)}) بنسبة ${Math.round((1 - current / med) * 100)}%.` });
+      } else if (current > med * 1.03) {
+        score -= 15;
+        reasons.push({ level: 'bad', text: `السعر الحالي أعلى من المعتاد (${n(med)}). انتظر — نزل سابقاً إلى ${n(min)}.` });
+      } else {
+        reasons.push({ level: 'info', text: `السعر قريب من المعتاد (${n(med)}). أقل سعر مرصود: ${n(min)}.` });
+      }
+
+      // ج) "السعر قبل الخصم" لم يُشاهد فعلياً
+      if (was && stats.coverageDays >= 14 && max < was * 0.95) {
+        const realPct = Math.max(0, Math.round((1 - current / max) * 100));
+        misleadingWas = realPct < 15;
+        score -= 20;
+        reasons.push({
+          level: 'bad',
+          text: `السعر "قبل الخصم" (${n(was)}) لم يظهر أبداً في سجلنا — أعلى سعر فعلي كان ${n(max)}. الخصم الحقيقي ${realPct}% فقط وليس ${claimedPct}%.`,
+        });
+      }
+    } else {
+      reasons.push({
+        level: 'info',
+        text: stats
+          ? `سجل الأسعار قصير (${stats.count} قراءات). فعّل "تتبع السعر" لتصير الأحكام أدق.`
+          : 'ما عندنا سجل أسعار لهذا المنتج بعد — بدأنا التسجيل من الآن. فعّل التتبع ليرصد السعر تلقائياً.',
+      });
+    }
+
+    // 5) سياق الموسم
+    if (season.preSeason) {
+      reasons.push({
+        level: 'warn',
+        text: `باقي ${Math.ceil((season.preSeason.start - now) / DAY)} يوم على ${season.preSeason.name}. بعض المتاجر ترفع الأسعار قبل المواسم — راقب قبل الشراء.`,
+      });
+      if (!enoughHistory) score -= 5;
+    } else if (season.inSeason) {
+      reasons.push({ level: 'info', text: `نحن في موسم ${season.inSeason.name}. قارن بسعر ما قبل الموسم لا بالنسبة المعلنة.` });
+    }
+
+    score = Math.max(0, Math.min(100, score));
+    let verdict;
+    if (!enoughHistory && !reasons.some((r) => r.level === 'warn' || r.level === 'bad')) verdict = 'insufficient';
+    else if (inflated || (reasons.some((r) => r.level === 'bad') && score < 35)) verdict = 'fake';
+    else if (misleadingWas) verdict = 'suspicious';
+    else if (score >= 70) verdict = 'great';
+    else if (score >= 55) verdict = 'good';
+    else if (score < 40) verdict = 'suspicious';
+    else verdict = 'normal';
+
+    return { verdict, score, claimedPct, stats, reasons };
+  }
+
+  const VERDICT_LABELS = {
+    great: { text: 'صفقة ممتازة', color: '#0a7d45' },
+    good: { text: 'سعر جيد', color: '#2f8f4e' },
+    normal: { text: 'سعر عادي', color: '#8a6d00' },
+    suspicious: { text: 'خصم مشكوك فيه', color: '#c25b00' },
+    fake: { text: 'خصم وهمي غالباً', color: '#b3261e' },
+    insufficient: { text: 'نجمع البيانات', color: '#5f6368' },
+  };
+
+  /* ------------------------- تحليل التقييمات ------------------------- */
+
+  const COMPLAINT_PATTERNS = [
+    ['تقليد / غير أصلي', /مقلد|تقليد|مو اصلي|مو أصلي|غير اصلي|غير أصلي|fake|counterfeit|replica|not original/i],
+    ['لا يعمل / تالف', /لا يعمل|ما يشتغل|مايشتغل|ما تشتغل|ماتشتغل|خربان|خرب|تالف|مكسور|broken|stopped working|not working|defective|dead on arrival/i],
+    ['غير مطابق للصور/الوصف', /غير مطابق|مو نفس|ليس كما|مختلف عن الصور?ة?|not as described|different from (the )?pictures?|not the same/i],
+    ['مشاكل المقاس', /المقاس صغير|المقاس كبير|مقاس غلط|too small|too big|size is wrong|runs small|runs large/i],
+    ['تأخر أو مشاكل الشحن', /تأخر|متأخر|ما وصل|لم يصل|late delivery|never arrived|shipping took/i],
+    ['جودة رديئة', /رديء|رديئة|سيء|سيئة|خامة ضعيفة|poor quality|cheap quality|bad quality|flimsy/i],
+  ];
+
+  const GENERIC_SHORT = /^(good|nice|great|ok|okay|excellent|perfect|very good|love it|ممتاز|ممتازة|حلو|حلوة|رائع|رائعة|جيد|جميل|جميلة|تمام|كويس|👍|❤️|\s)+[.!]*$/i;
+
+  /**
+   * @param {object} r
+   * @param {number|null} r.rating متوسط التقييم من 5
+   * @param {number|null} r.count عدد التقييمات
+   * @param {number[]|null} r.histogram نسب النجوم [5★,4★,3★,2★,1★] كنسب مئوية
+   * @param {string[]} r.texts نصوص المراجعات الظاهرة في الصفحة
+   */
+  function analyzeReviews({ rating = null, count = null, histogram = null, texts = [] }) {
+    const flags = [];
+    let trust = 70;
+
+    if (rating == null || !count) {
+      return { trust: null, flags: [{ level: 'info', text: 'لا توجد تقييمات كافية للتحليل.' }], complaints: [] };
+    }
+
+    if (count < 15 && rating >= 4.7) {
+      trust -= 20;
+      flags.push({ level: 'warn', text: `تقييم ${rating} من ${count} مراجعات فقط — العينة صغيرة وسهل تزويرها.` });
+    } else if (count >= 500) {
+      trust += 10;
+      flags.push({ level: 'good', text: `عدد كبير من التقييمات (${count}) — التقييم أكثر موثوقية.` });
+    }
+
+    if (histogram && histogram.length === 5) {
+      const [s5, s4, s3, s2, s1] = histogram;
+      if (s5 >= 75 && s1 >= 10 && s2 + s3 + s4 <= 15) {
+        trust -= 20;
+        flags.push({
+          level: 'warn',
+          text: `توزيع مستقطب (${s5}% خمس نجوم و ${s1}% نجمة وحدة والباقي قليل) — نمط شائع عند التقييمات المدفوعة أو تفاوت الجودة بين القطع.`,
+        });
+      }
+      if (s1 + s2 >= 25) {
+        trust -= 10;
+        flags.push({ level: 'bad', text: `${s1 + s2}% من المشترين أعطوا نجمة أو نجمتين.` });
+      }
+    }
+
+    const clean = texts.map((t) => L.normalizeDigits(t).trim()).filter(Boolean);
+    if (clean.length >= 5) {
+      const generic = clean.filter((t) => t.length < 25 && GENERIC_SHORT.test(t)).length;
+      if (generic / clean.length >= 0.4) {
+        trust -= 10;
+        flags.push({ level: 'warn', text: `${generic} من ${clean.length} مراجعات قصيرة وعامة ("ممتاز"، "good") بلا تفاصيل.` });
+      }
+      const seen = new Map();
+      let dupes = 0;
+      for (const t of clean) {
+        const key = t.toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
+        if (key.length < 15) continue;
+        if (seen.has(key)) dupes++;
+        seen.set(key, true);
+      }
+      if (dupes >= 1) {
+        trust -= dupes >= 2 ? 15 : 10;
+        flags.push({
+          level: dupes >= 2 ? 'bad' : 'warn',
+          text: `وجدنا ${dupes === 1 ? 'مراجعتين بنفس النص' : `${dupes + 1} مراجعات مكررة بنفس النص تقريباً`} — مؤشر على تقييمات مزيفة.`,
+        });
+      }
+    }
+
+    const complaints = [];
+    for (const [label, re] of COMPLAINT_PATTERNS) {
+      const n = clean.filter((t) => re.test(t)).length;
+      if (n) complaints.push({ label, count: n });
+    }
+    complaints.sort((a, b) => b.count - a.count);
+    if (complaints.length && complaints[0].count >= 2) {
+      trust -= 5 * Math.min(3, complaints[0].count);
+      flags.push({ level: 'warn', text: `شكوى متكررة في المراجعات: ${complaints[0].label} (${complaints[0].count} مرات).` });
+    }
+
+    if (!flags.length) flags.push({ level: 'good', text: 'ما لقينا مؤشرات واضحة على تقييمات مزيفة.' });
+    return { trust: Math.max(0, Math.min(100, trust)), flags, complaints };
+  }
+
+  Object.assign(L, { priceStats, analyzeDeal, analyzeReviews, VERDICT_LABELS });
+  if (typeof module !== 'undefined' && module.exports) module.exports = L;
+})(typeof globalThis !== 'undefined' ? globalThis : self);
+
+</script>
+<script>
+{
+const L=window.Laqta,DAY=864e5,now=Date.now();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hist=a=>a.map(([d,p])=>({t:now-d*DAY,p}));
+const icons={
+ buds:'<svg viewBox="0 0 100 100"><ellipse cx="35" cy="45" rx="14" ry="18" fill="currentColor" opacity=".85"/><rect x="31" y="58" width="8" height="26" rx="4" fill="currentColor" opacity=".7"/><ellipse cx="65" cy="45" rx="14" ry="18" fill="currentColor" opacity=".85"/><rect x="61" y="58" width="8" height="26" rx="4" fill="currentColor" opacity=".7"/></svg>',
+ fryer:'<svg viewBox="0 0 100 100"><rect x="22" y="18" width="56" height="66" rx="16" fill="currentColor" opacity=".85"/><rect x="30" y="48" width="40" height="28" rx="6" fill="var(--bg)" opacity=".5"/><circle cx="50" cy="32" r="6" fill="var(--bg)" opacity=".6"/></svg>',
+ watch:'<svg viewBox="0 0 100 100"><rect x="38" y="8" width="24" height="84" rx="8" fill="currentColor" opacity=".5"/><rect x="28" y="28" width="44" height="44" rx="12" fill="currentColor" opacity=".9"/><rect x="34" y="34" width="32" height="32" rx="8" fill="var(--bg)" opacity=".5"/></svg>',
+ lamp:'<svg viewBox="0 0 100 100"><path d="M30 20h40l10 30H20z" fill="currentColor" opacity=".85"/><rect x="47" y="50" width="6" height="30" fill="currentColor" opacity=".7"/><rect x="32" y="80" width="36" height="8" rx="4" fill="currentColor" opacity=".8"/></svg>'};
+const P=[
+ {t:'سماعة لاسلكية بعزل ضوضاء، الجيل الثاني',icon:'buds',store:'amazon',price:899,was:1099,rating:4.6,count:1234,hist:hist([[100,905],[85,899],[70,902],[55,899],[40,1099],[25,1099],[10,1089],[0,899]]),
+  offers:[['نون',869,'71%'],['علي إكسبريس',949,'56%']]},
+ {t:'قلاية هوائية 5.5 لتر، شاشة لمس',icon:'fryer',store:'noon',price:299,was:399,rating:4.4,count:860,hist:hist([[110,399],[90,389],[70,399],[50,379],[30,389],[12,399],[0,299]]),
+  offers:[['أمازون السعودية',349,'64%']]},
+ {t:'ساعة ذكية رياضية مقاومة للماء',icon:'watch',store:'aliexpress',price:42,was:190,rating:4.9,count:11,hist:[],offers:[]},
+ {t:'مصباح مكتب LED قابل للطي',icon:'lamp',store:'amazon',price:119,was:null,rating:null,count:null,hist:[],offers:[['نون',125,'58%']]}];
+const money=v=>L.formatMoney(v,'SAR');
+function chart(pts){
+ const s=document.getElementById('fig');if(!s)return;
+ if(pts.length<2){s.innerHTML='';s.style.height='auto';s.insertAdjacentHTML('beforeend','<p class="score">الرسم يظهر بعد قراءتين للسعر على الأقل.</p>');return}
+ const draw=()=>{const W=s.clientWidth,H=s.clientHeight,Pd=8,B=16;
+  const ts=pts.map(p=>p.t),ps=pts.map(p=>p.p),t0=Math.min(...ts),t1=Math.max(...ts),lo=Math.min(...ps),hi=Math.max(...ps),pad=(hi-lo)*.15||hi*.05;
+  const x=t=>Pd+(t-t0)/(t1-t0)*(W-2*Pd),y=p=>H-B-(p-(lo-pad))/(hi-lo+2*pad)*(H-B-Pd);
+  let d=`M${x(pts[0].t)},${y(pts[0].p)}`;for(let i=1;i<pts.length;i++)d+=` H${x(pts[i].t)} V${y(pts[i].p)}`;
+  const f=t=>new Date(t).toLocaleDateString('ar-SA-u-ca-gregory',{day:'numeric',month:'short'}),last=pts[pts.length-1];
+  s.innerHTML=`<svg style="direction:ltr" role="img" aria-label="سجل السعر"><line x1="${Pd}" x2="${W-Pd}" y1="${y(lo)}" y2="${y(lo)}" stroke="var(--good)" stroke-dasharray="3 4"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x(last.t)}" cy="${y(last.p)}" r="4" fill="var(--accent)"/><text x="${Pd}" y="${H-3}" font-size="11" fill="var(--muted)">${f(t0)}</text><text x="${W-Pd}" y="${H-3}" font-size="11" fill="var(--muted)" text-anchor="end">${f(t1)}</text></svg>`};
+ draw();if(window._ro)window._ro.disconnect();window._ro=new ResizeObserver(draw);window._ro.observe(s)}
+function show(i){
+ const p=P[i];
+ document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(+c.dataset.i===i)));
+ document.getElementById('pimg').innerHTML=icons[p.icon];document.getElementById('pimg').style.color='var(--accent)';
+ document.getElementById('ptitle').textContent=p.t;
+ document.getElementById('pstars').textContent=p.rating?`★ ${p.rating} (${p.count} تقييم)`:'لا توجد تقييمات بعد';
+ document.getElementById('pprice').innerHTML=money(p.price)+(p.was?`<s>${money(p.was)}</s>`:'');
+ const pct=p.was?Math.round((1-p.price/p.was)*100):0,sale=document.getElementById('psale');sale.hidden=!pct;sale.textContent=`خصم ${pct}%`;
+ const deal=L.analyzeDeal({current:p.price,was:p.was,history:p.hist,store:p.store,now:new Date()});
+ const rev=L.analyzeReviews({rating:p.rating,count:p.count});
+ const v=L.VERDICT_LABELS[deal.verdict],st=deal.stats;
+ document.getElementById('panel').innerHTML=`<div class="head">🎯 لقطة <span>معاينة</span></div>
+ <section class="s"><div class="prow"><span class="price">${money(p.price)}</span>${p.was?`<span class="was">${money(p.was)}</span>`:''}<span class="badge" style="background:${v.color}">${esc(v.text)}</span></div>
+ <div class="score">مؤشر الصفقة: ${deal.score}/100</div><ul class="r">${deal.reasons.map(r=>`<li class="${r.level}">${esc(r.text)}</li>`).join('')}</ul></section>
+ <section class="s"><h3>سجل السعر</h3><div class="fig" id="fig"></div>${st&&p.hist.length>1?`<div class="stats"><div class="stat">أقل سعر<b>${money(st.min)}</b></div><div class="stat">المعتاد<b>${money(st.median)}</b></div><div class="stat">أعلى سعر<b>${money(st.max)}</b></div></div>`:''}</section>
+ <section class="s"><h3>نفس المنتج في متاجر ثانية</h3>${p.offers.length?p.offers.map(([n,pr,m])=>`<div class="offer"><div><div class="t">${esc(n)}</div><div class="m">تطابق ${m}${pr<p.price?` · <span class="cheap">أرخص بـ ${money(p.price-pr)}</span>`:''}</div></div><b>${money(pr)}</b></div>`).join(''):'<p class="score">ما لقينا منتج مطابق بشكل كافٍ.</p>'}</section>
+ <section class="s"><h3>تحليل التقييمات${rev.trust!=null?` — موثوقية ${rev.trust}/100`:''}</h3><ul class="r">${rev.flags.map(r=>`<li class="${r.level}">${esc(r.text)}</li>`).join('')}</ul></section>`;
+ chart(p.hist)}
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>show(+c.dataset.i));
+show(0);
+}
+</script>
