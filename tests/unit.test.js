@@ -138,8 +138,8 @@ test('عملة العرض: ريال ↔ دولار بالسعر الثابت، �
   assert.ok(r.reasons.some((x) => x.text.includes('$80')), JSON.stringify(r.reasons));
   L.displayCurrency = 'SAR';
   assert.deepEqual(L.convertMoney(10, 'USD'), [37.5, 'SAR']);
-  L.displayCurrency = 'auto';
-  assert.deepEqual(L.convertMoney(10, 'USD'), [10, 'USD']);
+  L.displayCurrency = 'auto'; // القديم = ريال
+  assert.deepEqual(L.convertMoney(10, 'USD'), [37.5, 'SAR']);
   assert.ok(L.analyzeDeal({ current: 140, was: 300, history: hist, store: 'noon', now: QUIET }).reasons.some((x) => x.text.includes('(300)')));
 });
 

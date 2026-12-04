@@ -109,8 +109,9 @@
    */
   const PEG = { SAR: 1, USD: 3.75 };
   function convertMoney(value, currency = 'SAR') {
-    const to = L.displayCurrency;
-    if (value == null || !to || to === 'auto' || to === currency || !PEG[currency] || !PEG[to]) return [value, currency];
+    // خيارين بس: ريال (الافتراضي) أو دولار
+    const to = L.displayCurrency === 'USD' ? 'USD' : 'SAR';
+    if (value == null || to === currency || !PEG[currency] || !PEG[to]) return [value, currency];
     return [(value * PEG[currency]) / PEG[to], to];
   }
 

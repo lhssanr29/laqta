@@ -38,9 +38,8 @@
     // الإعدادات الافتراضية — كل شيء "هادئ" وخصوصي افتراضياً
     defaults: {
       theme: 'auto', // auto | light | dark
-      displayCurrency: 'auto', // auto: عملة المتجر | SAR | USD
-      textSize: 'md', // sm | md | lg | xl — حجم الخط والأرقام في النافذة واللوحة
-      guideSeen: false, // شاف شرح الأحكام؟ (عشان نوقف تنبيه "أول مرة؟")
+      displayCurrency: 'SAR', // SAR | USD (auto = عملة المتجر، للقديم)
+      textSize: 'md', // sm | md | lg — حجم الخط والأرقام في النافذة واللوحة
       panelMode: 'quiet', // pill: زر صغير | quiet: يظهر فقط عند صفقة مميزة أو خصم مشبوه | off: أيقونة الشريط فقط
       compareEnabled: true,
       notifyEnabled: true,
@@ -48,7 +47,7 @@
       onboarded: false,
     },
 
-    textSizes: { sm: 0.9, md: 1, lg: 1.15, xl: 1.3 },
+    textSizes: { sm: 0.9, md: 1, lg: 1.2, xl: 1.2 },
 
     issuesUrl: 'https://github.com/lhssanr29/laqta/issues/new',
 

@@ -10,10 +10,13 @@ let settings = { ...L.CONFIG.defaults };
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', settings.theme || 'auto');
   L.displayCurrency = settings.displayCurrency;
-  document.querySelectorAll('[data-cur-set]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.curSet === (settings.displayCurrency || 'auto'))));
-  document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeSet === (settings.theme || 'auto'))));
+  // نعرض خيارين بس: "تلقائي" ينحسب على اللي ظاهر فعلاً
+  const cur = settings.displayCurrency === 'USD' ? 'USD' : 'SAR';
+  const theme = settings.theme === 'auto' || !settings.theme ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : settings.theme;
+  document.querySelectorAll('[data-cur-set]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.curSet === cur)));
+  document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeSet === theme)));
   // حجم الخط والأرقام: نكبّر/نصغّر النافذة كلها بنفس النسبة
-  const size = settings.textSize || 'md';
+  const size = settings.textSize === 'xl' ? 'lg' : settings.textSize || 'md';
   document.body.style.zoom = (L.CONFIG.textSizes || {})[size] || 1;
   document.querySelectorAll('[data-size-set]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.sizeSet === size)));
 }
@@ -212,7 +215,6 @@ async function renderStores() {
 /* ---------------- الإعدادات ---------------- */
 async function renderSettings() {
   settings = (await send('settings:get')) || settings;
-  renderTip();
   document.querySelectorAll('[data-size-set]').forEach((b) => (b.onclick = () => saveSettings({ textSize: b.dataset.sizeSet })));
   const legend = $('#legend');
   if (legend && !legend.innerHTML)
@@ -290,36 +292,14 @@ function show(view) {
   for (const id of ['home', 'settings', 'guide']) $(`#${id}`).hidden = id !== view;
   $('#gear').setAttribute('aria-expanded', String(view === 'settings'));
   $('#gear').textContent = view === 'home' ? '⚙︎' : '✕';
-  $('#guideBtn').hidden = view === 'guide';
   if (view === 'settings') renderStores();
-  if (view === 'guide' && !settings.guideSeen) {
-    saveSettings({ guideSeen: true });
-    $('#tip').innerHTML = '';
-  }
 }
 $('#gear').onclick = () => show($('#home').hidden ? 'home' : 'settings');
-$('#guideBtn').onclick = () => show('guide');
 $('#guideLink').onclick = (e) => {
   e.preventDefault();
   show('guide');
 };
 
-/** تنبيه صغير لأول مرة: يوديه لشرح الأحكام، ويختفي إذا شافه أو قفله */
-function renderTip() {
-  const box = $('#tip');
-  if (settings.guideSeen) return (box.innerHTML = '');
-  box.innerHTML = `<div class="tip"><span>👋 أول مرة؟</span>
-    <a href="#" id="tipOpen">شوف وش تعني أحكام لقطة</a>
-    <button class="x-tip" id="tipClose" aria-label="إخفاء">×</button></div>`;
-  $('#tipOpen').onclick = (e) => {
-    e.preventDefault();
-    show('guide');
-  };
-  $('#tipClose').onclick = () => {
-    saveSettings({ guideSeen: true });
-    box.innerHTML = '';
-  };
-}
 
 // نجيب الإعدادات أول (العملة والمظهر) وبعدين نرسم
 renderSettings().then(() => {
