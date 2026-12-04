@@ -3,7 +3,7 @@
 # ملف النشر في Chrome Web Store — جاهز للنسخ واللصق
 
 ## قبل الرفع (مهم)
-1. **روابط GitHub:** في `src/lib/config.js` غيّر `YOUR_GITHUB_USERNAME` لاسم حسابك في GitHub، وارفع المشروع هناك. هذي الروابط تطلع للمستخدمين في زر "الحكم غلط؟"، والمتجر يطلب رابط سياسة خصوصية.
+1. **روابط GitHub:** في `src/lib/config.js` غيّر `lhssanr29` لاسم حسابك في GitHub، وارفع المشروع هناك. هذي الروابط تطلع للمستخدمين في زر "الحكم غلط؟"، والمتجر يطلب رابط سياسة خصوصية.
 2. **الملف:** شغّل `npm run zip`، وبيطلع لك `laqta.zip`.
 3. **الظهور:** أول نشر خله **Unlisted (غير مُدرج)**. ما يطلع في البحث، ويقدر يثبّته بس اللي معه الرابط. جرّبه أنت وأصحابك على المواقع الحقيقية، وبعدين حوّله **Public**.
 
@@ -91,7 +91,7 @@ Shows the price history of products on Saudi online stores and tells the user wh
 
 **Privacy policy URL:**
 ```
-https://github.com/YOUR_GITHUB_USERNAME/laqta/blob/main/PRIVACY.md
+https://github.com/lhssanr29/laqta/blob/main/PRIVACY.md
 ```
 
 **Affiliate disclosure:** إذا حطيت أكواد عمولة في `config.js`، اكتب في الوصف سطر مثل:

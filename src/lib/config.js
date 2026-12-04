@@ -14,10 +14,10 @@
     version: '0.3.0',
 
     // رابط المستودع على GitHub — غيّره بعد رفع المشروع
-    repoUrl: 'https://github.com/YOUR_GITHUB_USERNAME/laqta',
+    repoUrl: 'https://github.com/lhssanr29/laqta',
 
     // قائمة الكوبونات المجتمعية تُقرأ من المستودع مباشرة؛ لا تحتاج تحديث للإضافة
-    couponsUrl: 'https://raw.githubusercontent.com/YOUR_GITHUB_USERNAME/laqta/main/data/coupons.json',
+    couponsUrl: 'https://raw.githubusercontent.com/lhssanr29/laqta/main/data/coupons.json',
 
     affiliate: {
       // Amazon Associates (affiliate-program.amazon.sa): ضع الـ tag الخاص بك مثل "laqta-21"
@@ -46,7 +46,7 @@
       onboarded: false,
     },
 
-    issuesUrl: 'https://github.com/YOUR_GITHUB_USERNAME/laqta/issues/new',
+    issuesUrl: 'https://github.com/lhssanr29/laqta/issues/new',
 
     refreshMinutes: 360, // تحديث أسعار المنتجات المتتبعة كل 6 ساعات
     compareCacheHours: 6,

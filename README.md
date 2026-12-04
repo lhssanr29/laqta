@@ -26,7 +26,7 @@
 
 تبي تعدّل وتجرب وتنشر تحديثات؟ شوف [دليل التطوير](docs/DEVELOP.md).
 
-1. نزّل المشروع: `git clone https://github.com/YOUR_GITHUB_USERNAME/laqta`
+1. نزّل المشروع: `git clone https://github.com/lhssanr29/laqta`
 2. افتح `chrome://extensions` وفعّل **وضع المطوّر** (Developer mode).
 3. اضغط **Load unpacked** واختر مجلد `laqta`.
 4. افتح أي منتج في amazon.sa وراح تظهر لك لوحة لقطة أسفل يسار الصفحة.
