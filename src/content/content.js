@@ -24,6 +24,8 @@
   // لا نطلب المقارنة إلا لما تنفتح اللوحة
   const THEME_NEXT = { auto: 'dark', dark: 'light', light: 'auto' };
   const THEME_ICON = { auto: '◐', dark: '☾', light: '☀' };
+  // المتاجر الموثوقة اللي نقارن معها ونعرض روابط البحث فيها
+  const TRUSTED = ['amazon', 'noon', 'jarir', 'extra', 'aliexpress'];
 
   let host = null;
   let shadow = null;
@@ -98,7 +100,8 @@
     if (!c || !c.results) return null;
     return [...c.results]
       .filter((o) => (!o.currency || o.currency === state.product.currency) && o.price < state.product.price)
-      .sort((a, b) => a.price - b.price)[0] || null;
+      // نفس الموديل أولاً، بعدين الأرخص
+      .sort((a, b) => (b.sameModel ? 1 : 0) - (a.sameModel ? 1 : 0) || a.price - b.price)[0] || null;
   }
 
   function render() {
@@ -165,6 +168,15 @@
     return `${L.CONFIG.issuesUrl}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
   }
 
+  /** روابط بحث في المتاجر الموثوقة: تشتغل دايماً حتى لو المقارنة التلقائية فشلت. */
+  function searchLinks() {
+    const q = L.searchQueryFromTitle(state.product.title);
+    const links = TRUSTED.filter((id) => id !== state.product.store && L.STORES[id])
+      .map((id) => `<button class="link" data-act="search" data-store="${id}" data-url="${esc(L.STORES[id].searchUrl(q))}">${esc(L.STORES[id].name)}</button>`)
+      .join(' · ');
+    return `<p class="muted small search">🔎 دوّر عليه بنفسك: ${links}</p>`;
+  }
+
   function renderCompare(best) {
     const c = state.compare;
     if (c === null) return `<p class="muted"><span class="spinner"></span> ندوّر عليه في متاجر ثانية…</p>`;
@@ -172,9 +184,9 @@
     const failed = c.failed && c.failed.length ? `<p class="muted small">ما قدرنا نقرأ ${esc(c.failed.join('، '))} هالمرة.</p>` : '';
     if (!best) {
       if (!c.searched || !c.searched.length) {
-        return `<p class="muted">ما قدرنا نقارن مع المتاجر الثانية الحين. <button class="link" data-act="retry">جرّب مرة ثانية</button></p>`;
+        return `<p class="muted">ما قدرنا نقارن مع المتاجر الثانية الحين. <button class="link" data-act="retry">جرّب مرة ثانية</button></p>${searchLinks()}`;
       }
-      return `<p class="muted">✓ ما لقينا أرخص منه في ${esc(c.searched.join('، '))}.</p>${failed}`;
+      return `<p class="muted">✓ ما لقينا أرخص منه في ${esc(c.searched.join('، '))}.</p>${failed}${searchLinks()}`;
     }
     const save = state.product.price - best.price;
     return `<div class="best">
@@ -182,7 +194,7 @@
         <div class="muted" dir="auto" title="${esc(best.title)}">توفّر ${money(save)} · ${esc(best.title)}</div></div>
       <button class="btn" data-act="go" data-url="${esc(best.url)}" data-store="${esc(best.store)}"
         title="${best.affiliate ? 'رابط عمولة يدعم لقطة، وما يغيّر السعر عليك' : 'رابط مباشر'}">روح له${best.affiliate ? ' 🔗' : ''}</button>
-    </div><p class="muted small">تأكد إنه نفس الموديل قبل لا تشتري.</p>${failed}`;
+    </div><p class="muted small">${best.sameModel ? '✓ نفس رقم الموديل' : 'منتج مشابه، تأكد إنه نفس الموديل قبل لا تشتري.'}</p>${failed}${searchLinks()}`;
   }
 
   /* ---------------- التفاعل ---------------- */
@@ -217,6 +229,9 @@
       extrasFor = null;
       render();
       loadExtras();
+    } else if (act === 'search') {
+      // رابط بحث عادي بدون عمولة
+      send('outbound:open', { url: el.getAttribute('data-url'), store: el.getAttribute('data-store'), plain: true });
     } else if (act === 'go') {
       send('outbound:open', { url: el.getAttribute('data-url'), store: el.getAttribute('data-store') });
     } else if (act === 'copy') {

@@ -118,12 +118,61 @@
 
   const DAY = 24 * 60 * 60 * 1000;
 
+  /* ---------- هل هو نفس المنتج؟ ---------- */
+  const SPEC_RE = /^(\d+(?:\.\d+)?)(gb|tb|mb|ml|mah|w|hz|mm|inch|بوصة|جيجابايت|جيجا|تيرابايت|مل)$/;
+  const UNIT = { جيجابايت: 'gb', جيجا: 'gb', تيرابايت: 'tb', مل: 'ml', بوصة: 'inch' };
+
+  /** يقرأ من العنوان: أرقام الموديل (SM-S928B, A2894) والمواصفات (128GB, 500ml). */
+  function productSignature(title) {
+    const raw = normalizeDigits(title || '').toLowerCase();
+    // "128 GB" → "128gb"
+    const joined = raw.replace(/(\d)\s+(gb|tb|mb|ml|mah|hz|mm|inch|جيجابايت|جيجا|تيرابايت|مل|بوصة)\b/g, '$1$2');
+    const specs = {};
+    const codes = new Set();
+    for (const w of joined.split(/[\s,،()[\]{}|/\\+*_–—]+/)) {
+      if (!w) continue;
+      const m = w.match(SPEC_RE);
+      if (m) {
+        const unit = UNIT[m[2]] || m[2];
+        (specs[unit] = specs[unit] || new Set()).add(Number(m[1]));
+        continue;
+      }
+      const code = w.replace(/[^a-z0-9-]/g, '');
+      // رقم موديل = حروف وأرقام مع بعض، 4 خانات على الأقل (مثل sm-s928b أو mu7a3)
+      if (code.length >= 4 && /[a-z]/.test(code) && /\d/.test(code)) codes.add(code.replace(/-/g, ''));
+    }
+    return { specs, codes };
+  }
+
+  /**
+   * 'same'      = نفس رقم الموديل
+   * 'different' = المواصفات أو رقم الموديل مختلفة (مثلاً 128GB ضد 256GB)
+   * 'similar'   = يشبهه، والمستخدم لازم يتأكد
+   */
+  function sameProduct(a, b) {
+    const A = productSignature(a);
+    const B = productSignature(b);
+    for (const unit of Object.keys(A.specs)) {
+      if (!B.specs[unit]) continue;
+      const shared = [...A.specs[unit]].some((v) => B.specs[unit].has(v));
+      if (!shared) return 'different';
+    }
+    if (A.codes.size && B.codes.size) {
+      for (const c of A.codes) if (B.codes.has(c)) return 'same';
+      // موديلات متقاربة بس مختلفة: wh1000xm5 ضد wh1000xm4
+      for (const c of A.codes) for (const d of B.codes) if (c.length >= 5 && c.slice(0, 5) === d.slice(0, 5)) return 'different';
+    }
+    return 'similar';
+  }
+
   Object.assign(L, {
     normalizeDigits,
     detectCurrency,
     parsePrice,
     tokenize,
     similarity,
+    productSignature,
+    sameProduct,
     searchQueryFromTitle,
     median,
     formatMoney,

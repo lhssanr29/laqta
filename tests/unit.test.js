@@ -108,3 +108,10 @@ test('التعرف على روابط المنتجات لكل المتاجر', ()
   assert.equal(L.productIdFromUrl('https://www.extra.com/ar-om/x/p/100366511'), null); // عُمان، مو السعودية
   assert.equal(L.productIdFromUrl('https://www.amazon.sa/s?k=airpods'), null);
 });
+
+test('sameProduct: نفس الموديل، مواصفات مختلفة، موديل قريب', () => {
+  assert.equal(L.sameProduct('Samsung Galaxy S24 Ultra 256GB SM-S928B', 'سامسونج جالكسي S24 الترا 256 جيجابايت SM-S928B'), 'same');
+  assert.equal(L.sameProduct('Apple iPhone 15 128GB Black', 'Apple iPhone 15 256GB Black'), 'different');
+  assert.equal(L.sameProduct('Sony WH-1000XM5', 'Sony WH-1000XM4'), 'different');
+  assert.equal(L.sameProduct('Apple iPhone 15 128GB', 'ايفون 15 من ابل 128 جيجا'), 'similar');
+});

@@ -102,3 +102,5 @@ summary { cursor: pointer; color: var(--accent); font-size: 12.5px; font-weight:
 /* الحكم أوضح في الوضع الداكن */
 @media (prefers-color-scheme: dark) { .root:not([data-theme="light"]) .verdict { color: color-mix(in srgb, var(--v) 55%, #fff); } }
 .root[data-theme="dark"] .verdict { color: color-mix(in srgb, var(--v) 55%, #fff); }
+.search { line-height: 1.9; }
+.search .link { font-size: inherit; }

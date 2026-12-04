@@ -187,11 +187,15 @@ async function compare(product) {
       // صفحة بدون أي نتائج غالباً = المتجر حجب الطلب أو غيّر تصميمه، مو "ما فيه أرخص"
       if (!raw.length) throw new Error('no-results');
       return raw
-        .map((r) => ({ ...r, storeName: s.name, beta: Boolean(s.beta), match: L.similarity(product.title, r.title) }))
-        .filter((r) => r.match >= 0.35 && !L.isAccessoryOf(r.title, product.title))
+        .map((r) => {
+          const same = L.sameProduct(product.title, r.title);
+          return { ...r, storeName: s.name, beta: Boolean(s.beta), match: L.similarity(product.title, r.title), sameModel: same === 'same', _same: same };
+        })
+        // نفس رقم الموديل = نقبله حتى لو العنوان بلغة ثانية. والمختلف (128GB ضد 256GB) نستبعده
+        .filter((r) => r._same !== 'different' && (r.sameModel || r.match >= 0.35) && !L.isAccessoryOf(r.title, product.title))
         // سعر أقل من ثلث سعر المنتج = غالباً إكسسوار أو منتج مختلف
         .filter((r) => !r.currency || r.currency !== product.currency || r.price >= product.price * 0.33)
-        .sort((a, b) => b.match - a.match || a.price - b.price)
+        .sort((a, b) => b.sameModel - a.sameModel || b.match - a.match || a.price - b.price)
         .slice(0, 2);
     })
   );
@@ -347,10 +351,10 @@ const handlers = {
     }
     return item;
   },
-  async 'outbound:open'({ url, store }, sender) {
+  async 'outbound:open'({ url, store, plain }, sender) {
     const known = L.storeForUrl(url);
     if (!known || known.id !== store) return false; // لا نفتح إلا روابط المتاجر المعروفة
-    await chrome.tabs.create({ url: L.outboundUrl(url, store, await getSettings()), index: sender.tab ? sender.tab.index + 1 : undefined });
+    await chrome.tabs.create({ url: plain ? url : L.outboundUrl(url, store, await getSettings()), index: sender.tab ? sender.tab.index + 1 : undefined });
     return true;
   },
   async 'items:list'() {
