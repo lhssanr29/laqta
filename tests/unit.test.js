@@ -206,3 +206,14 @@ test('نتابع سعره: قراءتين على كم يوم تعطي أرقام
   // نفس اليوم: لسه جديد
   assert.equal(L.analyzeDeal({ current: 299, history: [{ t: t - 3600e3, p: 299 }, { t, p: 299 }], now: QUIET }).verdict, 'insufficient');
 });
+
+test('عمولة علي إكسبريس: بس إذا وافق المستخدم، ومن خلال deeplink', () => {
+  const url = 'https://ar.aliexpress.com/item/1005013229012138.html';
+  assert.equal(L.outboundUrl(url, 'aliexpress', {}), url, 'مطفأة افتراضياً');
+  assert.equal(L.outboundUrl(url, 'aliexpress', { affiliateEnabled: false }), url);
+  const out = L.outboundUrl(url, 'aliexpress', { affiliateEnabled: true });
+  assert.ok(out.startsWith('https://s.click.aliexpress.com/deep_link.htm?aff_short_key=_c4SZdBf7&dl_target_url='));
+  assert.equal(decodeURIComponent(out.split('dl_target_url=')[1]), url);
+  // المتاجر الثانية ما تتأثر
+  assert.equal(L.outboundUrl('https://www.noon.com/x/N/p', 'noon', { affiliateEnabled: true }), 'https://www.noon.com/x/N/p');
+});

@@ -11,11 +11,12 @@
   const L = (root.Laqta = root.Laqta || {});
 
   L.CONFIG = {
-    version: '0.5.1',
+    version: '0.5.2',
     // اللي يطلع للمستخدم مرة وحدة بعد التحديث (3 أسطر بالكثير، بكلام بسيط)
     whatsNew: [
       '"منتجاتي" صارت للي عليها 🔔 بس، والباقي تحت "شفتها مؤخراً"',
       'المنتج اللي شفناه من كم يوم: نقولك سعره كان بين كم وكم، بدل "أول مرة نشوفه"',
+      'إذا فعّلت "ادعم لقطة"، روابط علي إكسبريس تدعم المشروع بدون ما يتغير السعر عليك 🔗',
     ],
 
     // رابط المستودع على GitHub — غيّره بعد رفع المشروع
@@ -30,7 +31,8 @@
       // نون وعلي إكسبريس عبر شبكات مثل Admitad / Noon Affiliates / AliExpress Portals:
       // ضع قالب deeplink يحتوي {url}، مثال: "https://ad.admitad.com/g/XXXXXXXX/?ulp={url}"
       noon: { template: '' },
-      aliexpress: { template: '' },
+      // AliExpress Portals: رابط deeplink بمفتاح الحساب (aff_short_key) من Link Generator
+      aliexpress: { template: 'https://s.click.aliexpress.com/deep_link.htm?aff_short_key=_c4SZdBf7&dl_target_url={url}' },
       jarir: { template: '' },
       extra: { template: '' },
     },
