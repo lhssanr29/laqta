@@ -141,7 +141,10 @@
 
     score = Math.max(0, Math.min(100, score));
     let verdict;
-    if (!enoughHistory && !reasons.some((r) => r.level === 'warn' || r.level === 'bad')) verdict = 'insufficient';
+    const calm = !reasons.some((r) => r.level === 'warn' || r.level === 'bad');
+    // قراءتين أو أكثر على يوم أو أكثر: مو "أول مرة"، بس للحين ما يكفي لحكم كامل
+    if (!enoughHistory && calm && stats && stats.count >= 2 && stats.coverageDays >= 1) verdict = 'tracking';
+    else if (!enoughHistory && calm) verdict = 'insufficient';
     else if (inflated || (reasons.some((r) => r.level === 'bad') && score < 35)) verdict = 'fake';
     else if (misleadingWas) verdict = 'suspicious';
     else if (score >= 70) verdict = 'great';
@@ -191,6 +194,22 @@
           : 'تنويه: هذا سعره من فترة. إذا مو مستعجل، اضغط 🔔 ونقولك إذا نزل.',
       };
     }
+    // نتابعه من كم يوم: نقول اللي شفناه بالأرقام، بدون حكم
+    if (deal.verdict === 'tracking' && deal.stats) {
+      const st = deal.stats;
+      const d = Math.max(1, Math.round(st.coverageDays));
+      const days = d === 1 ? 'يوم' : d === 2 ? 'يومين' : d <= 10 ? `${d} أيام` : `${d} يوم`;
+      const cur = st.last.p;
+      let note;
+      if (st.max > st.min * 1.01) {
+        const where = cur <= st.min * 1.01 ? 'الحين على أرخص سعر شفناه' : cur >= st.max * 0.99 ? 'الحين على أغلى سعر شفناه' : 'الحين بالنص';
+        note = `من ${days} وسعره بين ${mt(st.min)} و${mt(st.max)}، و${where}.`;
+      } else {
+        note = `من ${days} وسعره ثابت على ${mt(st.min)}.`;
+      }
+      if (f.claimedPct > 0 && f.was && f.was > st.max * 1.05) note += ` المتجر يقول كان ${mt(f.was)}، وما شفناه بهالسعر.`;
+      return { note };
+    }
     // منتج جديد والمتجر كاتب خصم: نقوله بصدق إنا شفناه بس ما نقدر نتأكد للحين
     if (deal.verdict === 'insufficient' && f.claimedPct > 0 && f.was)
       return { note: `المتجر يقول خصم ${f.claimedPct}% (كان ${mt(f.was)})، بس ما نقدر نتأكد منه للحين.` };
@@ -209,6 +228,7 @@
     normal: { text: 'سعر عادي', short: 'عادي', emoji: '😐', color: '#8a6d00', line: 'سعره المعتاد، ما فيه خصم حقيقي.' },
     suspicious: { text: 'خصم مبالغ فيه', short: 'انتبه', emoji: '🤔', color: '#c25b00', line: 'فيه خصم، بس أقل من اللي مكتوب.' },
     fake: { text: 'خصم وهمي', short: 'خصم وهمي', emoji: '⚠️', color: '#b3261e', line: 'هذا سعره العادي، لا تستعجل.' },
+    tracking: { text: 'نتابع سعره', short: 'نتابعه', emoji: '📈', color: '#475569', line: 'سجّلنا سعره كم مرة. بعد أسبوع نعطيك حكم كامل.' },
     insufficient: { text: 'منتج جديد', short: 'جديد', emoji: '👀', color: '#5f6368', line: 'أول مرة نشوفه. اضغط 🔔 ونقولك إذا نزل.' },
   };
 

@@ -46,6 +46,9 @@ async function renderCurrent() {
       const save = L.formatMoney(p.price - r.best.price, p.currency);
       v = { ...v, color: '#0a7d45', emoji: '💰', text: `وفّر ${save}`, line: `${r.best.sameModel ? 'نفس المنتج' : 'منتج مشابه'} أرخص عند ${r.best.storeName}: ${L.formatMoney(r.best.price, p.currency)}` };
       bestHtml = `<button class="btn wide ghost" id="goBest">روح له في ${esc(r.best.storeName)}</button>${r.best.sameModel ? '' : '<p class="muted small">تأكد إنه نفس الموديل قبل لا تشتري.</p>'}`;
+    } else if (r.deal.verdict === 'tracking' && r.best && r.best.price < p.price) {
+      // نتابعه: الحكم يبقى، ونضيف تحته وين أرخص
+      bestHtml = `<p class="reason">💰 ${r.best.sameModel ? 'نفس المنتج' : 'منتج مشابه'} أرخص عند ${esc(r.best.storeName)}: ${L.formatMoney(r.best.price, p.currency)}</p><button class="btn wide ghost" id="goBest">روح له في ${esc(r.best.storeName)}</button>`;
     } else if (isNew && r.searched && r.searched.length) {
       v = { ...v, color: '#0f766e', emoji: '✓', text: 'ما لقينا أرخص منه', line: `قارنّاه مع ${r.searched.join('، ')}.` };
     }
@@ -146,33 +149,40 @@ function renderWatch(key, on) {
 async function renderItems() {
   const items = (await send('items:list')) || [];
   const box = $('#items');
-  $('#count').textContent = items.length ? items.length : '';
+  // "منتجاتي" = اللي عليها 🔔 بس. اللي زرتها بس تنحفظ بهدوء تحت "شفتها مؤخراً"
+  const watched = items.filter((it) => it.watch);
+  const seen = items.filter((it) => !it.watch).slice(0, 30);
+  $('#count').textContent = watched.length ? watched.length : '';
   if (!items.length) {
     box.innerHTML = `<div class="empty"><div class="empty-ic">🔍</div>
       <b>ما فيه منتجات للحين</b>
-      <p>افتح صفحة أي منتج، ولقطة تبدأ تسجّل سعره بنفسها.</p>
+      <p>افتح صفحة أي منتج، ولقطة تقارن سعره فوراً. اضغط 🔔 ويطلع هنا.</p>
       <div class="chips"><span>أمازون</span><span>نون</span><span>علي إكسبريس</span><span>جرير</span><span>إكسترا</span></div></div>`;
     return;
   }
-  box.innerHTML = items
-    .slice(0, 60)
-    .map((it) => {
-      const prices = it.points.map((p) => p.p);
-      const cur = prices[prices.length - 1];
-      const first = prices[0];
-      const low = prices.length > 1 && cur <= Math.min(...prices) && cur < Math.max(...prices);
-      const store = (L.STORES[it.store] && L.STORES[it.store].name) || it.storeName || it.store || '';
-      const pct = first ? Math.round(((cur - first) / first) * 100) : 0;
-      const trend = pct <= -1 ? `<span class="tr down">↓ ${Math.abs(pct)}%</span>` : pct >= 1 ? `<span class="tr up">↑ ${pct}%</span>` : '';
-      const tags = `${it.watch ? '<span class="tag" title="نراقب سعره">🔔</span>' : ''}${it.remind && it.remind.at > Date.now() ? '<span class="tag" title="تذكير بنهاية العرض">⏰</span>' : ''}`;
-      return `<div class="item" data-open="${esc(it.key)}" role="link" tabindex="0" title="${esc(it.title)}">
-        <div class="thumb">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '🛍️'}</div>
-        <div class="t"><div class="name" dir="auto">${esc(it.title)}</div>
-          <div class="meta"><span class="store">${esc(store)}</span>${low ? '<span class="low">أرخص سعر 👌</span>' : ''}${tags}</div></div>
-        <div class="p">${L.formatMoney(cur, it.currency)}${trend}</div>
-        <button class="x" data-del="${esc(it.key)}" aria-label="حذف">×</button></div>`;
-    })
-    .join('');
+  const row = (it) => {
+    const prices = it.points.map((p) => p.p);
+    const cur = prices[prices.length - 1];
+    const first = prices[0];
+    const low = prices.length > 1 && cur <= Math.min(...prices) && cur < Math.max(...prices);
+    const store = (L.STORES[it.store] && L.STORES[it.store].name) || it.storeName || it.store || '';
+    const pct = first ? Math.round(((cur - first) / first) * 100) : 0;
+    const trend = pct <= -1 ? `<span class="tr down">↓ ${Math.abs(pct)}%</span>` : pct >= 1 ? `<span class="tr up">↑ ${pct}%</span>` : '';
+    const tags = `${it.watch ? '<span class="tag" title="نراقب سعره">🔔</span>' : ''}${it.remind && it.remind.at > Date.now() ? '<span class="tag" title="تذكير بنهاية العرض">⏰</span>' : ''}`;
+    return `<div class="item" data-open="${esc(it.key)}" role="link" tabindex="0" title="${esc(it.title)}">
+      <div class="thumb">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '🛍️'}</div>
+      <div class="t"><div class="name" dir="auto">${esc(it.title)}</div>
+        <div class="meta"><span class="store">${esc(store)}</span>${low ? '<span class="low">أرخص سعر 👌</span>' : ''}${tags}</div></div>
+      <div class="p">${L.formatMoney(cur, it.currency)}${trend}</div>
+      <button class="x" data-del="${esc(it.key)}" aria-label="حذف">×</button></div>`;
+  };
+  const watchedHtml = watched.length
+    ? watched.map(row).join('')
+    : `<p class="muted small hint">اضغط 🔔 على أي منتج، ويطلع هنا ونبلغك إذا نزل سعره.</p>`;
+  const seenHtml = seen.length
+    ? `<details class="seen"${watched.length ? '' : ' open'}><summary>شفتها مؤخراً (${seen.length})</summary><div class="seen-list">${seen.map(row).join('')}</div></details>`
+    : '';
+  box.innerHTML = watchedHtml + seenHtml;
   box.onclick = async (e) => {
     const del = e.target.closest('[data-del]');
     const open = !del && e.target.closest('[data-open]');

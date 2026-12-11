@@ -190,3 +190,19 @@ test('store limits: name ≤ 75 and description ≤ 132 chars in every locale', 
     assert.ok(m.extDescription.message.length <= 132, `${l} description`);
   }
 });
+
+test('نتابع سعره: قراءتين على كم يوم تعطي أرقام بدل "أول مرة"', () => {
+  L.displayCurrency = 'SAR';
+  const D = 864e5, t = QUIET.getTime();
+  const h = [{ t: t - 5 * D, p: 369 }, { t: t - 3 * D, p: 329 }, { t: t - 1000, p: 289 }];
+  const d = L.analyzeDeal({ current: 289, was: 369, history: h, store: 'amazon', now: QUIET });
+  assert.equal(d.verdict, 'tracking');
+  assert.match(L.verdictExtra(d, 'SAR', t).note, /^من 5 أيام وسعره بين .+، والحين على أرخص سعر شفناه\.$/);
+  // ثابت + خصم مكتوب ما شفناه
+  const flat = [{ t: t - 2 * D, p: 299 }, { t: t - 1000, p: 299 }];
+  const f = L.analyzeDeal({ current: 299, was: 369, history: flat, store: 'amazon', now: QUIET });
+  assert.equal(f.verdict, 'tracking');
+  assert.match(L.verdictExtra(f, 'SAR', t).note, /ثابت على .+ المتجر يقول كان .+، وما شفناه بهالسعر\.$/);
+  // نفس اليوم: لسه جديد
+  assert.equal(L.analyzeDeal({ current: 299, history: [{ t: t - 3600e3, p: 299 }, { t, p: 299 }], now: QUIET }).verdict, 'insufficient');
+});

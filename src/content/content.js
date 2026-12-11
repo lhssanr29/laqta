@@ -152,11 +152,15 @@
     const v = r ? L.VERDICT_LABELS[r.deal.verdict] : { text: 'لحظة…', short: '…', emoji: '', color: '#5f6368' };
     const isNew = r && r.deal.verdict === 'insufficient';
     const nh = isNew ? newHeadline() : null;
+    // الزر الصغير: إذا لقينا أرخص للمنتج اللي نتابعه، نقوله بدل "نتابعه"
+    const early = r && r.deal.verdict === 'tracking' && cheapest();
+    const pillText = nh ? nh.short : early ? `وفّر ${money(state.product.price - early.price)}` : v.short;
+    const pillColor = nh ? nh.color : early ? '#0a7d45' : v.color;
 
     if (!state.open) {
       root.innerHTML = `<div class="pill-wrap">
         <button class="pill" data-act="open" aria-label="افتح لقطة: ${esc(v.text)}">
-          <span class="dot" style="background:${nh ? nh.color : v.color}"></span><span class="logo">لقطة</span><span>${esc(nh ? nh.short : v.short)}</span></button>
+          <span class="dot" style="background:${pillColor}"></span><span class="logo">لقطة</span><span>${esc(pillText)}</span></button>
         <button class="pill-x" data-act="dismiss" aria-label="إخفاء في هذه الصفحة" title="إخفاء في هذه الصفحة">×</button></div>`;
       return;
     }
@@ -427,7 +431,7 @@
     render();
     checkDeadline();
     // منتج جديد ما عندنا له تاريخ: الفايدة الفورية هي "وين أرخص"، فنقارن بدون ما ينتظر ضغطة
-    if (result.deal.verdict === 'insufficient') loadExtras();
+    if (result.deal.verdict === 'insufficient' || result.deal.verdict === 'tracking') loadExtras();
   }
 
   /** إذا الصفحة فيها عداد للعرض، نسجّله ونعرضه. */
