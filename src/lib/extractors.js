@@ -295,6 +295,40 @@
     };
   }
 
+
+  /**
+   * تاجر علي إكسبريس من الصفحة المعروضة: رقم المتجر واسمه ونسبة التقييم الإيجابي.
+   * ما نخمّن شي: النسبة ما نقبلها إلا إذا جنبها كلمة "Positive" أو "إيجابي".
+   */
+  function aliSeller(doc) {
+    const okName = (n) => n && n.length <= 80 && !/^(visit|زيارة|زر|follow|تابع|message|store)\b/i.test(n) && !/^\d/.test(n);
+    const ratingNear = (el) => {
+      for (let i = 0; i < 6 && el; i++, el = el.parentElement) {
+        const t = L.normalizeDigits(el.textContent || '');
+        const r = t.match(/(\d{2,3}(?:[.,]\d+)?)\s*[%٪]\s*(?:Positive|إيجاب|(?:تقييمات?|تعليقات?|ردود(?: فعل)?)\s+إيجاب)/i)
+          || t.match(/(?:Positive[^\d%]{0,20}|إيجابي[^\d%]{0,12})(\d{2,3}(?:[.,]\d+)?)\s*[%٪]/i);
+        if (r) {
+          const v = parseFloat(r[1].replace(',', '.'));
+          return v <= 100 ? v : null;
+        }
+      }
+      return null;
+    };
+    const byId = new Map();
+    for (const a of doc.querySelectorAll('a[href*="/store/"]')) {
+      const m = (a.getAttribute('href') || '').match(/\/store\/(\d{3,})/);
+      if (!m) continue;
+      const s = byId.get(m[1]) || { storeId: m[1], name: null, rating: null };
+      const n = (a.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!s.name && okName(n)) s.name = n;
+      if (s.rating == null) s.rating = ratingNear(a);
+      byId.set(m[1], s);
+    }
+    // المتجر اللي له تقييم أو اسم أولاً (روابط "متاجر مقترحة" غالباً بدونهم)
+    const all = [...byId.values()];
+    return all.find((s) => s.rating != null) || all.find((s) => s.name) || null;
+  }
+
   const PRODUCT_EXTRACTORS = { amazon: extractAmazon, noon: extractNoon, aliexpress: extractAliExpress };
 
   /** يستخرج بيانات المنتج من الصفحة مع الرجوع لـ JSON-LD عند نقص الحقول. */
@@ -636,6 +670,6 @@
     return results;
   }
 
-  Object.assign(L, { pageOffers, dealEndsAt, STORES, storeForUrl, productIdFromUrl, extractProduct, extractSearchResults, jsonLdProduct, isAccessoryOf, isProductLike, genericStore });
+  Object.assign(L, { aliSeller, pageOffers, dealEndsAt, STORES, storeForUrl, productIdFromUrl, extractProduct, extractSearchResults, jsonLdProduct, isAccessoryOf, isProductLike, genericStore });
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

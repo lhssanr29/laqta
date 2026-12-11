@@ -131,6 +131,27 @@
     return { color: v.color, short: v.short, title: `${v.emoji} ${esc(v.text)}`, sub: v.line };
   }
 
+  /** تاجر علي إكسبريس: الاسم والتقييم كما هو في الصفحة، بدون تخمين */
+  function renderSeller() {
+    const s = state.seller;
+    if (!s || (!s.name && s.rating == null)) return '';
+    const low = s.rating != null && s.rating < 90;
+    const rate = s.rating != null ? ` · <b class="${low ? 'low' : 'ok'}">${s.rating}٪ تقييم إيجابي</b>` : '';
+    return `<section class="seller">🏪 ${s.name ? esc(s.name) : 'التاجر'}${rate}${low ? '<p class="warn small">⚠️ تقييمه أقل من ٩٠٪، اقرأ التعليقات قبل تشتري.</p>' : ''}</section>`;
+  }
+
+  /** علي إكسبريس يحمّل قسم التاجر متأخر تحت الصفحة، فنحاول كم مرة */
+  function watchSeller(p, n = 0) {
+    if (p.store !== 'aliexpress' || state.product !== p) return;
+    const s = L.aliSeller(document);
+    if (s && (s.rating != null || n >= 4)) {
+      state.seller = s;
+      return render();
+    }
+    if (n < 12) setTimeout(() => watchSeller(p, n + 1), 1500);
+    else if (s) { state.seller = s; render(); }
+  }
+
   /** كان/صار ومن متى، أو تنويه قصير */
   function extraHtml(x) {
     if (!x) return '';
@@ -209,6 +230,8 @@
       ${renderOffers()}
 
       ${coupons.length ? `<section>${coupons.map(renderCoupon).join('')}</section>` : ''}`}
+
+      ${renderSeller()}
 
       ${revWarn ? `<section class="rev">⭐ ${esc(revWarn.text)}</section>` : ''}
 
@@ -430,6 +453,7 @@
     L.displayCurrency = settings.displayCurrency;
     render();
     checkDeadline();
+    watchSeller(p);
     // منتج جديد ما عندنا له تاريخ: الفايدة الفورية هي "وين أرخص"، فنقارن بدون ما ينتظر ضغطة
     if (result.deal.verdict === 'insufficient' || result.deal.verdict === 'tracking') loadExtras();
   }

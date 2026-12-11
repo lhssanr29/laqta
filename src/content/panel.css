@@ -120,3 +120,7 @@ summary { cursor: pointer; color: var(--accent); font-size: 12.5px; font-weight:
 .note { margin: 8px 0 2px; font-size: 12.5px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--v) 9%, transparent); }
 .offers > p { margin: 2px 0 10px; }
 .offers > p:last-child { margin-bottom: 0; }
+.seller { font-size: 13.5px; }
+.seller b.ok { color: var(--good, #0a7d45); }
+.seller b.low { color: var(--warn); }
+.seller .warn { color: var(--warn); margin: 4px 0 0; }
