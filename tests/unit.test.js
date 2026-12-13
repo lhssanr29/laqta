@@ -263,3 +263,12 @@ test('الإكسسوار ما ينحسب نفس المنتج (لوح الكيس 
   assert.ok(!L.isAccessoryOf('Apple AirPods Pro (2nd gen) with MagSafe Case', 'Apple AirPods Pro 2 with MagSafe Charging Case USB-C'));
   assert.ok(L.isAccessoryOf('Samsung Galaxy S24 Ultra Screen Protector', 'Samsung Galaxy S24 Ultra 256GB'));
 });
+
+test('الإكسسوار بالعربي (علي إكسبريس يترجم العنوان)', () => {
+  const kase = 'Lian Li V100 ATX Mid-Tower PC Case, Tempered Glass, 3 ARGB Fans, Black';
+  assert.ok(L.isAccessoryOf('لوحة زجاجية أمامية لحافظة الكمبيوتر LIAN LI Vector V100 ليست حافظة كمبيوتر', kase));
+  assert.ok(L.isAccessoryOf('لوحة زجاجية أمامية LIAN LI V100', kase));
+  assert.ok(!L.isAccessoryOf('حافظة كمبيوتر LIAN LI V100 ATX برج متوسط', kase), 'نفس الكيس بالعربي');
+  assert.ok(!L.isAccessoryOf('لوحة مفاتيح Logitech G915 لاسلكية', 'Logitech G915 Wireless Keyboard'), 'لوحة مفاتيح مو لوح');
+  assert.ok(L.isAccessoryOf('جراب سيليكون لسماعة AirPods Pro 2', 'Apple AirPods Pro 2 USB-C'));
+});
