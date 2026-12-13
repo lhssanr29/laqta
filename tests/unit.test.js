@@ -250,3 +250,16 @@ test('الرقم ملصوق بالكلمة اللي قبله (عشان الأق�
   assert.equal(L.glueNums('فوق 100 (مثل 102.45)'), 'فوق 100 (مثل 102.45)');
   assert.equal(L.glueNums('أرخص ‏٢٧٩ ر.س'), 'أرخص ‏٢٧٩ ر.س');
 });
+
+test('الإكسسوار ما ينحسب نفس المنتج (لوح الكيس مو الكيس)', () => {
+  require('../src/lib/stores-sa.js');
+  require('../src/lib/extractors.js');
+  const kase = 'Lian Li V100 ATX Mid-Tower PC Case, Tempered Glass, 3 ARGB Fans, Black';
+  const glass = 'LIAN LI Vector V100 ATX Mid-Tower PC Case Aaccessory Front Tempered Glass Panel Not PC Case (V100-FGX/V100-FGW)';
+  assert.ok(L.isAccessoryOf(glass, kase), 'لوح الزجاج إكسسوار');
+  assert.ok(L.isAccessoryOf('Lian Li V100 Front Panel', kase), 'فيه panel زيادة');
+  assert.ok(!L.isAccessoryOf('LIAN LI V100 Mid Tower PC Case White ARGB', kase), 'نفس الكيس بلون ثاني مو إكسسوار');
+  assert.ok(L.isAccessoryOf('Silicone Case for AirPods Pro 2', 'Apple AirPods Pro 2 USB-C'));
+  assert.ok(!L.isAccessoryOf('Apple AirPods Pro (2nd gen) with MagSafe Case', 'Apple AirPods Pro 2 with MagSafe Charging Case USB-C'));
+  assert.ok(L.isAccessoryOf('Samsung Galaxy S24 Ultra Screen Protector', 'Samsung Galaxy S24 Ultra 256GB'));
+});

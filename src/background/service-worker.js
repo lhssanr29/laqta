@@ -228,7 +228,11 @@ async function compare(product) {
 
   const cacheKey = `c:${product.key}`;
   const cached = (await chrome.storage.local.get(cacheKey))[cacheKey];
-  if (cached && Date.now() - cached.t < L.CONFIG.compareCacheHours * 60 * 60 * 1000) return decorate(cached.data, settings);
+  if (cached && Date.now() - cached.t < L.CONFIG.compareCacheHours * 60 * 60 * 1000) {
+    // نفلتر المحفوظ بعد، عشان لو تحسّن كشف الإكسسوارات ما يطلع لك اقتراح غلط من قبل
+    const data = { ...cached.data, results: cached.data.results.filter((r) => !L.isAccessoryOf(r.title, product.title)) };
+    return decorate(data, settings);
+  }
 
   // حد أقصى للمقارنات التلقائية بالساعة، عشان اللي يتصفح منتجات كثير ورا بعض ما يكثّر الطلبات
   if (!(await takeCompareSlot())) return { limited: true, results: [] };

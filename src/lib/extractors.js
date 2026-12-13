@@ -396,9 +396,17 @@
   }
 
   // كلمات الإكسسوارات: إذا ظهرت في النتيجة وليست في المنتج الأصلي فهي غالباً جراب/شاحن وليست المنتج
-  const ACCESSORY_RE = /\b(case|cover|protector|strap|band|charger|cable|skin|sticker|holder|replacement|compatible)\b|جراب|غطاء|كفر|حافظة|واقي|لاصقة|شاحن|كابل|سير|حامل|متوافق/i;
+  // كلمات الإكسسوارات. نقارن الكلمات نفسها: إذا النتيجة فيها كلمة إكسسوار مو موجودة في عنوان منتجك، فهي إكسسوار.
+  // (مثال: منتجك "PC Case" والنتيجة "Front Glass Panel for PC Case" → فيها panel زيادة = لوح بس، مو الكيس)
+  const ACCESSORY_WORDS = /\b(case|cover|protector|strap|band|charger|cable|skin|sticker|holder|replacement|compatible|panel|bracket|mount|stand|adapter|shell|frame|lens)s?\b|جراب|غطاء|كفر|حافظة|واقي|لاصقة|شاحن|كابل|سير|حامل|متوافق|قطعة غيار|إطار/gi;
+  // عبارات صريحة إن المنتج قطعة أو إكسسوار مو الجهاز نفسه
+  const ACCESSORY_STRONG = /\ba+ccessor(y|ies)\b|\bnot\s+(?:a\s+|the\s+|include\w*\s+)?(?:pc\s+)?(?:case|console|phone|device|laptop|camera)\b|\b(?:panel|cover|glass|case|shell)\s+only\b|\bonly\s+(?:the\s+)?(?:panel|glass|cover|case|shell)\b|إكسسوار|اكسسوار|بدون\s+(?:الجهاز|الكيس|الهاتف)|غير\s+شامل|(?:اللوح|الغطاء|الزجاج)\s+فقط/i;
+  const accWords = (t) => new Set((String(t || '').match(ACCESSORY_WORDS) || []).map((w) => w.toLowerCase().replace(/s$/, '')));
   function isAccessoryOf(resultTitle, sourceTitle) {
-    return ACCESSORY_RE.test(resultTitle) && !ACCESSORY_RE.test(sourceTitle || '');
+    if (ACCESSORY_STRONG.test(resultTitle) && !ACCESSORY_STRONG.test(sourceTitle || '')) return true;
+    const src = accWords(sourceTitle);
+    for (const w of accWords(resultTitle)) if (!src.has(w)) return true;
+    return false;
   }
 
   /**
