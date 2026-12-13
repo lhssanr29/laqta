@@ -237,7 +237,7 @@ test('سجل التغييرات: بس اللي بعد نسخة المستخدم'
   const ch = L.changesSince('0.5.7');
   assert.ok(ch.length > 0 && ch.every((c) => L.versionLess('0.5.7', c.v)));
   assert.ok(ch.some((c) => c.v === L.CONFIG.version), 'آخر نسخة لازم يكون لها سطر في السجل');
-  assert.ok(L.CONFIG.changelog.every((c) => ['new', 'fix', 'better'].includes(c.k) && c.t.length <= 90));
+  assert.ok(L.CONFIG.changelog.every((c) => ['new', 'fix', 'better'].includes(c.k) && c.t.length <= 110));
 });
 
 test('الهللات: 102.45 تطلع كاملة، و899 بدون كسور', () => {

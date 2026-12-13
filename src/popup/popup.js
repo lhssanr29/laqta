@@ -366,10 +366,10 @@ async function renderUpdated() {
   const TAG = { new: ['جديد', 'new'], fix: ['إصلاح', 'fix'], better: ['تحسين', 'better'] };
   const li = (c) => `<li><span class="ctag ${TAG[c.k][1]}">${TAG[c.k][0]}</span>${esc(c.t)}</li>`;
   const top = changes.slice(0, 4), rest = changes.slice(4);
-  $('#updated').innerHTML = `<div class="updated"><div class="u-head"><b>✨ تحدّثت لقطة إلى ${esc(u.to)}</b>
+  $('#updated').innerHTML = `<div class="updated"><div class="u-head"><b>تم تحديث لقطة إلى الإصدار ${esc(u.to)}</b>
       <button class="x-upd" id="updClose" aria-label="إخفاء">×</button></div>
     ${top.length ? `<ul class="changes">${top.map(li).join('')}</ul>` : ''}
-    ${rest.length ? `<details class="more"><summary>وكمان ${rest.length} ${rest.length <= 10 && rest.length > 2 ? 'تعديلات' : 'تعديل'}</summary><ul class="changes">${rest.map(li).join('')}</ul></details>` : ''}</div>`;
+    ${rest.length ? `<details class="more"><summary>عرض ${rest.length} ${rest.length <= 10 && rest.length > 2 ? 'تغييرات أخرى' : 'تغيير آخر'}</summary><ul class="changes">${rest.map(li).join('')}</ul></details>` : ''}</div>`;
   $('#updClose').onclick = () => ($('#updated').innerHTML = '');
 }
 
