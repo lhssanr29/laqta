@@ -47,6 +47,9 @@
       const sr = host.attachShadow({ mode: 'open' });
       sr.innerHTML = `<style>${cssText}</style><div class="root"></div>`;
       sr.addEventListener('click', onClick);
+      sr.addEventListener('pointermove', onChartMove);
+      sr.addEventListener('pointerdown', onChartMove);
+      sr.addEventListener('pointerout', (e) => e.pointerType !== 'touch' && onChartLeave(e));
       sr.addEventListener('keydown', (e) => e.key === 'Escape' && state.open && ((state.open = false), render()));
       document.documentElement.appendChild(host);
       shadow = sr;
@@ -62,9 +65,12 @@
   const money = (v) => L.formatMoney(v, (state.product && state.product.currency) || 'SAR');
 
   /* ---------------- الرسم البياني (SVG بدون مكتبات) ---------------- */
+  const fmtDate = (t) => new Date(t).toLocaleDateString('ar-SA-u-ca-gregory', { day: 'numeric', month: 'short' });
+  const CH = { W: 340, H: 118, P: 8, B: 14 }; // B: مساحة التواريخ أسفل الرسم
+
   function chart(points) {
     if (!points || points.length < 2) return '';
-    const W = 340, H = 118, P = 8, B = 14; // B: مساحة التواريخ أسفل الرسم
+    const { W, H, P, B } = CH;
     const ts = points.map((p) => p.t), ps = points.map((p) => p.p);
     const t0 = Math.min(...ts), t1 = Math.max(...ts) || t0 + 1;
     const lo = Math.min(...ps), hi = Math.max(...ps);
@@ -77,14 +83,54 @@
     d += ` H${W - P}`;
     const minY = y(lo);
     const last = points[points.length - 1];
-    const fmtDate = (t) => new Date(t).toLocaleDateString('ar-SA-u-ca-gregory', { day: 'numeric', month: 'short' });
-    return `<svg class="chart" style="direction:ltr" viewBox="0 0 ${W} ${H}" role="img" aria-label="سجل السعر: أقل ${money(lo)} وأعلى ${money(hi)}">
+    // نحفظ موقع كل نقطة عشان لما يمرّر المستخدم على الرسم نعرض سعرها وتاريخها
+    chartPts = points.map((p) => ({ x: x(p.t), y: y(p.p), t: p.t, p: p.p }));
+    return `<div class="chart-wrap"><svg class="chart" style="direction:ltr" viewBox="0 0 ${W} ${H}" role="img" aria-label="سجل السعر: أقل ${money(lo)} وأعلى ${money(hi)}">
       <line x1="${P}" x2="${W - P}" y1="${minY}" y2="${minY}" stroke="var(--good)" stroke-dasharray="3 4" stroke-width="1"/>
       <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
-      <circle cx="${x(last.t)}" cy="${y(last.p)}" r="3.5" fill="var(--accent)"/>
+      <line class="cur-line" x1="0" x2="0" y1="${P}" y2="${H - B}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 3" visibility="hidden"/>
+      <circle class="cur" cx="${x(last.t)}" cy="${y(last.p)}" r="4" fill="var(--accent)"/>
       <text x="${P}" y="${H - 3}" font-size="9.5" fill="var(--muted)" text-anchor="start">${fmtDate(t0)}</text>
       <text x="${W - P}" y="${H - 3}" font-size="9.5" fill="var(--muted)" text-anchor="end">${fmtDate(t1)}</text>
-    </svg>`;
+      <rect class="hit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>
+    </svg><div class="tip">${tipText(chartPts.length - 1, true)}</div></div>`;
+  }
+
+  let chartPts = [];
+  function tipText(i, idle) {
+    const pt = chartPts[i];
+    if (!pt) return '';
+    const when = i === chartPts.length - 1 ? 'الحين' : fmtDate(pt.t);
+    return `<b>${esc(when)}: ${esc(money(pt.p))}</b>${idle ? ' <span class="muted">· مرّر على الرسم تشوف سعر كل يوم</span>' : ''}`;
+  }
+
+  /** تمرير الماوس أو الإصبع على الرسم: نوري السعر والتاريخ لأقرب نقطة */
+  function onChartMove(e) {
+    const svg = e.target.closest && e.target.closest('svg.chart');
+    if (!svg || !chartPts.length) return;
+    const box = svg.getBoundingClientRect();
+    const vx = ((e.clientX - box.left) / box.width) * CH.W;
+    // السعر في هذا الوقت = آخر قراءة قبله (الخط سلّمي)
+    let i = 0;
+    for (let k = 0; k < chartPts.length; k++) if (chartPts[k].x <= vx + 0.5) i = k;
+    const pt = chartPts[i];
+    const c = svg.querySelector('.cur'), ln = svg.querySelector('.cur-line');
+    c.setAttribute('cx', Math.min(Math.max(vx, CH.P), CH.W - CH.P));
+    c.setAttribute('cy', pt.y);
+    ln.setAttribute('x1', c.getAttribute('cx'));
+    ln.setAttribute('x2', c.getAttribute('cx'));
+    ln.setAttribute('visibility', 'visible');
+    svg.parentNode.querySelector('.tip').innerHTML = tipText(i, false);
+  }
+  function onChartLeave(e) {
+    const svg = e.target.closest && e.target.closest('svg.chart');
+    if (!svg || !chartPts.length) return;
+    const last = chartPts[chartPts.length - 1];
+    const c = svg.querySelector('.cur');
+    c.setAttribute('cx', last.x);
+    c.setAttribute('cy', last.y);
+    svg.querySelector('.cur-line').setAttribute('visibility', 'hidden');
+    svg.parentNode.querySelector('.tip').innerHTML = tipText(chartPts.length - 1, true);
   }
 
   /* ---------------- عرض اللوحة ---------------- */
