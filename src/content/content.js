@@ -202,7 +202,7 @@
   function extraHtml(x) {
     if (!x) return '';
     if (x.drop) return `<div class="drop"><s>${esc(x.drop.from)}</s> ← <b>${esc(x.drop.to)}</b> <span>${esc(x.drop.since)}</span></div>`;
-    return `<p class="note">${esc(x.note)}</p>`;
+    return `<p class="note">${esc(L.glueNums(x.note))}</p>`;
   }
 
   let pillShown = false;

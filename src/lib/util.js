@@ -134,6 +134,14 @@
     return new Date(t).toLocaleDateString(`ar-SA-u-ca-gregory-nu-${digits || L.digits || 'arab'}`, opts);
   }
 
+  /**
+   * نلصق الرقم بالكلمة اللي قبله (مسافة ما تنكسر)، عشان ما ينزل لحاله سطر جديد.
+   * إذا انكسر السطر بين كلمة عربية ورقم، الأقواس تنقلب: "(مثل 102.45)" تطلع "(102.45".
+   */
+  function glueNums(t) {
+    return String(t).replace(/ (?=[\u200f\u200e]?[0-9\u0660-\u0669$])/g, '\u00a0');
+  }
+
   /** '0.5.2' < '0.5.10' */
   function versionLess(a, b) {
     const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number);
@@ -226,6 +234,7 @@
     formatMoney,
     formatDate,
     changesSince,
+    glueNums,
     versionLess,
     detectDigits,
     convertMoney,

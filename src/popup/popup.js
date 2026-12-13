@@ -114,7 +114,7 @@ function offersHtml(offers) {
 function extraHtml(x) {
   if (!x) return '';
   if (x.drop) return `<div class="drop"><s>${esc(x.drop.from)}</s> ← <b>${esc(x.drop.to)}</b> <span>${esc(x.drop.since)}</span></div>`;
-  return `<p class="note">${esc(x.note)}</p>`;
+  return `<p class="note">${esc(L.glueNums(x.note))}</p>`;
 }
 
 /** زر "بلغني إذا نزل" للمنتج المفتوح */
@@ -364,7 +364,7 @@ async function renderUpdated() {
   const order = { new: 0, fix: 1, better: 2 };
   changes.sort((x, y) => order[x.k] - order[y.k]);
   const TAG = { new: ['جديد', 'new'], fix: ['إصلاح', 'fix'], better: ['تحسين', 'better'] };
-  const li = (c) => `<li><span class="ctag ${TAG[c.k][1]}">${TAG[c.k][0]}</span>${esc(c.t)}</li>`;
+  const li = (c) => `<li><span class="ctag ${TAG[c.k][1]}">${TAG[c.k][0]}</span>${esc(L.glueNums(c.t))}</li>`;
   const top = changes.slice(0, 4), rest = changes.slice(4);
   $('#updated').innerHTML = `<div class="updated"><div class="u-head"><b>✨ تحدّثت لقطة إلى ${esc(u.to)}</b>
       <button class="x-upd" id="updClose" aria-label="إخفاء">×</button></div>

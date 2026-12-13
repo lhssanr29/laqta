@@ -245,3 +245,8 @@ test('الهللات: 102.45 تطلع كاملة، و899 بدون كسور', () 
   assert.match(L.formatMoney(1448.39, 'SAR', 'latn'), /1,448\.39/);
   assert.doesNotMatch(L.formatMoney(899, 'SAR', 'latn'), /\./.source === '' ? /x/ : /899\.00/);
 });
+
+test('الرقم ملصوق بالكلمة اللي قبله (عشان الأقواس ما تنقلب)', () => {
+  assert.equal(L.glueNums('فوق 100 (مثل 102.45)'), 'فوق 100 (مثل 102.45)');
+  assert.equal(L.glueNums('أرخص ‏٢٧٩ ر.س'), 'أرخص ‏٢٧٩ ر.س');
+});
