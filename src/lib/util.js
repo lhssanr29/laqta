@@ -153,8 +153,9 @@
       return new Intl.NumberFormat(locale, {
         style: 'currency',
         currency,
-        minimumFractionDigits: value >= 100 || Number.isInteger(value) ? 0 : 2,
-        maximumFractionDigits: value >= 100 ? 0 : 2,
+        // الهللات تطلع إذا السعر فيه كسور (102.45)، والسعر الصحيح يطلع بدونها (899)
+        minimumFractionDigits: Number.isInteger(Math.round(value * 100) / 100) ? 0 : 2,
+        maximumFractionDigits: 2,
       })
         .format(value)
         .replace('US$', '$'); // "$" أوضح للناس من "US$"
