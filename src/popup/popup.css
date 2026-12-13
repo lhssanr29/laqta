@@ -1,7 +1,7 @@
 /* لقطة — النافذة */
 :root {
   --bg:#f7f7f8; --surface:#ffffff; --fg:#17171a; --muted:#6b6f78; --line:#e8e8ec; --card:#f1f2f4;
-  --accent:#0f766e; --accent-fg:#fff; --accent-soft:#e6f4f2;
+  --accent:#0f766e; --accent-fg:#fff; --accent-soft:#e6f4f2; --upd-title:#0a5b54;
   --good:#0a7d45; --warn:#b45309; --bad:#b3261e; --info:#475569;
   --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
   color-scheme: light;
@@ -9,13 +9,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg:#111113; --surface:#1b1b1f; --fg:#f2f2f4; --muted:#9a9aa3; --line:#2a2a30; --card:#232328;
-    --accent:#2dd4bf; --accent-fg:#06211e; --accent-soft:#12302d;
+    --accent:#2dd4bf; --accent-fg:#06211e; --accent-soft:#12302d; --upd-title:#ffffff;
     --good:#4ade80; --warn:#fbbf24; --bad:#f87171; --info:#94a3b8; --shadow:none; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg:#111113; --surface:#1b1b1f; --fg:#f2f2f4; --muted:#9a9aa3; --line:#2a2a30; --card:#232328;
-  --accent:#2dd4bf; --accent-fg:#06211e; --accent-soft:#12302d;
+  --accent:#2dd4bf; --accent-fg:#06211e; --accent-soft:#12302d; --upd-title:#ffffff;
   --good:#4ade80; --warn:#fbbf24; --bad:#f87171; --info:#94a3b8; --shadow:none; color-scheme: dark;
 }
 
@@ -174,7 +174,7 @@ footer {
 .updated { margin-bottom:12px; padding:10px 12px; border-radius:14px; background:var(--accent-soft);
   border:1px solid color-mix(in srgb, var(--accent) 35%, transparent); animation: pop .45s cubic-bezier(.2,.9,.3,1.3); }
 .u-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.u-head b { color:var(--accent); }
+.u-head b { color:var(--upd-title, var(--accent)); }
 .updated ul { margin:6px 0 0; padding-inline-start:18px; font-size:12.5px; display:grid; gap:2px; }
 .x-upd { background:none; border:0; color:var(--muted); cursor:pointer; font-size:16px; line-height:1; padding:2px 4px; }
 @keyframes pop { from { opacity:0; transform: scale(.94) translateY(-4px); } to { opacity:1; transform:none; } }
