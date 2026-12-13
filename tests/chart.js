@@ -23,12 +23,12 @@ const shot = process.argv[2];
   await panel.evaluate((h) => h.shadowRoot.querySelector('[data-act=open]').click());
   await page.waitForFunction(() => document.querySelector('laqta-panel').shadowRoot.querySelector('svg.chart'));
   const tip = () => panel.evaluate((h) => h.shadowRoot.querySelector('.tip').innerText);
-  assert.match(await tip(), /الحين: .*٨٩٩/);
+  assert.match(await tip(), /الحين: .*899/);
   const box = await panel.evaluate((h) => { const r = h.shadowRoot.querySelector('svg.chart').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   // منتصف الرسم تقريباً = قبل 7 أيام، والسعر وقتها 849
   await page.mouse.move(box.x + box.w * 0.5, box.y + box.h / 2);
   const t = await tip();
-  assert.match(t, /٨٤٩/);
+  assert.match(t, /849/);
   assert.doesNotMatch(t, /الحين/);
   if (shot) await panel.evaluate((h) => h.shadowRoot.querySelector('svg.chart').scrollIntoView({ block: 'center' })), await page.mouse.move(box.x + box.w * 0.5, box.y + box.h / 2), await page.screenshot({ path: shot });
   await page.mouse.move(5, 5);

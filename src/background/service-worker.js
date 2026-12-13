@@ -56,6 +56,7 @@ async function recordPrice(product, source = 'visit') {
     image: product.image || item.image,
     currency: product.currency || item.currency,
     lastWas: product.was || null,
+    digits: product.digits || item.digits || null,
     updatedAt: now,
   });
   const last = item.points[item.points.length - 1];
@@ -355,7 +356,7 @@ async function refreshWatched() {
           type: 'basic',
           iconUrl: chrome.runtime.getURL('icons/icon128.png'),
           title: hitTarget ? 'لقطة: وصل السعر لهدفك 🎯' : 'لقطة: نزل السعر 📉',
-          message: `${(updated.title || '').slice(0, 70)}\n${L.formatMoney(before, updated.currency)} ← ${L.formatMoney(now, updated.currency)}`,
+          message: `${(updated.title || '').slice(0, 70)}\n${L.formatMoney(before, updated.currency, updated.digits)} ← ${L.formatMoney(now, updated.currency, updated.digits)}`,
         });
       }
     } catch (e) {
@@ -427,7 +428,7 @@ async function deadlineAlarm(key) {
   const left = Math.max(1, Math.round((item.remind.at - Date.now()) / 60e3));
   const price = item.points.length ? item.points[item.points.length - 1].p : null;
   await getSettings();
-  const deal = price ? L.analyzeDeal({ current: price, was: item.lastWas, history: item.points, store: item.store, currency: item.currency }) : null;
+  const deal = price ? L.analyzeDeal({ current: price, was: item.lastWas, history: item.points, store: item.store, currency: item.currency, digits: item.digits }) : null;
   const fake = deal && (deal.verdict === 'fake' || deal.verdict === 'suspicious');
   item.remind = null;
   await saveItem(item);
@@ -438,7 +439,7 @@ async function deadlineAlarm(key) {
     title: '⏰ لقطة: العرض قرّب يخلص',
     message:
       `${(item.title || '').slice(0, 70)}\nباقي حوالي ${left < 60 ? `${left} دقيقة` : `${Math.round(left / 60)} ساعة`}` +
-      (price ? ` · آخر سعر شفناه ${L.formatMoney(price, item.currency)}` : '') +
+      (price ? ` · آخر سعر شفناه ${L.formatMoney(price, item.currency, item.digits)}` : '') +
       (fake ? '\nوترى الخصم مو حقيقي حسب سجل السعر، لا تستعجل.' : ''),
   });
 }
@@ -457,7 +458,7 @@ const handlers = {
   async 'product:seen'({ product }, sender) {
     const item = await recordPrice(product, 'visit');
     const settings = await getSettings(); // يضبط عملة العرض قبل كتابة الأسباب
-    const deal = L.analyzeDeal({ current: product.price, was: product.was, history: item.points, store: product.store, currency: product.currency });
+    const deal = L.analyzeDeal({ current: product.price, was: product.was, history: item.points, store: product.store, currency: product.currency, digits: product.digits });
     const reviews = L.analyzeReviews({ rating: product.rating, count: product.ratingCount, histogram: product.histogram, texts: product.reviews || [] });
     const payload = { item, deal, reviews, product: { key: product.key, title: product.title, price: product.price, was: product.was, currency: product.currency, storeName: product.storeName } };
     await setTabResult(sender.tab && sender.tab.id, payload);

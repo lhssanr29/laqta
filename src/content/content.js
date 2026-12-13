@@ -65,7 +65,7 @@
   const money = (v) => L.formatMoney(v, (state.product && state.product.currency) || 'SAR');
 
   /* ---------------- الرسم البياني (SVG بدون مكتبات) ---------------- */
-  const fmtDate = (t) => new Date(t).toLocaleDateString('ar-SA-u-ca-gregory', { day: 'numeric', month: 'short' });
+  const fmtDate = (t) => L.formatDate(t, { day: 'numeric', month: 'short' });
   const CH = { W: 340, H: 118, P: 8, B: 14 }; // B: مساحة التواريخ أسفل الرسم
 
   function chart(points) {
@@ -501,6 +501,9 @@
       if (p !== null && attempt++ < 12) retryTimer = setTimeout(detect, 700 + attempt * 150);
       return;
     }
+    // الأرقام نكتبها زي ما يكتبها المتجر: 100 أو ١٠٠
+    p.digits = L.detectDigits((document.body && document.body.innerText || '').slice(0, 30000)) || 'latn';
+    L.digits = p.digits;
     state.product = p;
     render();
     const result = await send('product:seen', { product: p });

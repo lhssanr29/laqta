@@ -13,7 +13,7 @@
   const n = (v) => (v == null ? '—' : L.formatMoney(v, CUR));
   // نلصق الرقم بالكلمة اللي قبله عشان ما ينزل لحاله في سطر جديد
   // و"ر.س." قبل نقطة أو فاصلة نشيل نقطتها عشان ما تطلع "ر.س.."
-  const glue = (t) => t.replace(/ (?=[\u200f\u200e]?[\u0660-\u0669$])/g, '\u00a0').replace(/ر\.س\.(\u200f?)(?=[.،])/g, 'ر.س$1');
+  const glue = (t) => t.replace(/ (?=[\u200f\u200e]?[0-9\u0660-\u0669$])/g, '\u00a0').replace(/ر\.س\.(\u200f?)(?=[.،])/g, 'ر.س$1');
 
   /**
    * إحصائيات السعر خلال نافذة زمنية.
@@ -44,8 +44,9 @@
    * @param {string} p.store amazon|noon|aliexpress
    * @param {Date} [p.now]
    */
-  function analyzeDeal({ current, was = null, history = [], store = '', currency = 'SAR', now = new Date() }) {
+  function analyzeDeal({ current, was = null, history = [], store = '', currency = 'SAR', digits, now = new Date() }) {
     CUR = currency || 'SAR';
+    if (digits) L.digits = digits;
     const nowMs = now.getTime();
     const reasons = []; // {level: good|warn|bad|info, text}
     let score = 50;
@@ -169,7 +170,7 @@
     const day = (x) => new Date(x).toDateString();
     if (day(t) === day(now)) return 'من اليوم';
     if (day(t) === day(now - DAY)) return 'من أمس';
-    const d = new Date(t).toLocaleDateString('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long' });
+    const d = L.formatDate(t, { weekday: 'long', day: 'numeric', month: 'long' });
     return `من يوم ${d.replace('،', '')}`;
   }
 

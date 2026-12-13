@@ -115,8 +115,28 @@
     return [(value * PEG[currency]) / PEG[to], to];
   }
 
-  function formatMoney(value, currency = 'SAR', locale = 'ar-SA') {
+  /*
+   * شكل الأرقام: نكتبها زي ما يكتبها المتجر نفسه.
+   * 'latn' = 100 (أمازون ونون وعلي إكسبريس غالباً)، 'arab' = ١٠٠.
+   */
+  L.digits = 'arab';
+  /** يعرف شكل الأرقام من نص السعر في الصفحة */
+  function detectDigits(str) {
+    const s = String(str || '');
+    const ar = (s.match(/[\u0660-\u0669\u06F0-\u06F9]/g) || []).length;
+    const en = (s.match(/[0-9]/g) || []).length;
+    if (!ar && !en) return null;
+    return ar > en ? 'arab' : 'latn';
+  }
+  const numLocale = (base, digits) => `${base}-u-nu-${digits || L.digits || 'arab'}`;
+  /** تاريخ قصير بنفس شكل أرقام المتجر */
+  function formatDate(t, opts, digits) {
+    return new Date(t).toLocaleDateString(`ar-SA-u-ca-gregory-nu-${digits || L.digits || 'arab'}`, opts);
+  }
+
+  function formatMoney(value, currency = 'SAR', digits) {
     if (value == null) return '—';
+    const locale = numLocale('ar-SA', digits);
     [value, currency] = convertMoney(value, currency);
     try {
       return new Intl.NumberFormat(locale, {
@@ -192,6 +212,8 @@
     searchQueryFromTitle,
     median,
     formatMoney,
+    formatDate,
+    detectDigits,
     convertMoney,
     DAY,
   });

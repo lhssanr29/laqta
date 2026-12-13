@@ -34,8 +34,9 @@ async function renderCurrent() {
     const live = ((await send('items:list')) || []).find((x) => x.key === r.product.key);
     if (live && live.points && live.points.length) {
       // نعيد الحكم هنا بنفس السجل، عشان الأرقام داخل الأسباب تتبع العملة المختارة
-      r.deal = L.analyzeDeal({ current: r.product.price, was: r.product.was, history: live.points, store: live.store, currency: r.product.currency });
+      r.deal = L.analyzeDeal({ current: r.product.price, was: r.product.was, history: live.points, store: live.store, currency: r.product.currency, digits: live.digits });
       r.item = live;
+      if (live.digits) L.digits = live.digits;
     }
     let v = L.VERDICT_LABELS[r.deal.verdict];
     const p = r.product;
@@ -173,7 +174,7 @@ async function renderItems() {
       <div class="thumb">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '🛍️'}</div>
       <div class="t"><div class="name" dir="auto">${esc(it.title)}</div>
         <div class="meta"><span class="store">${esc(store)}</span>${low ? '<span class="low">أرخص سعر 👌</span>' : ''}${tags}</div></div>
-      <div class="p">${L.formatMoney(cur, it.currency)}${trend}</div>
+      <div class="p">${L.formatMoney(cur, it.currency, it.digits)}${trend}</div>
       <button class="x" data-del="${esc(it.key)}" aria-label="حذف">×</button></div>`;
   };
   const watchedHtml = watched.length

@@ -217,3 +217,16 @@ test('عمولة علي إكسبريس: بس إذا وافق المستخدم، 
   // المتاجر الثانية ما تتأثر
   assert.equal(L.outboundUrl('https://www.noon.com/x/N/p', 'noon', { affiliateEnabled: true }), 'https://www.noon.com/x/N/p');
 });
+
+test('الأرقام بنفس شكل المتجر: 100 أو ١٠٠', () => {
+  assert.equal(L.detectDigits('ر.س.‏ 899.00 السعر السابق 1,099.00'), 'latn');
+  assert.equal(L.detectDigits('٨٩٩٫٠٠ ر.س.‏ كان ١٬٠٩٩'), 'arab');
+  assert.equal(L.detectDigits('ما فيه أرقام'), null);
+  assert.match(L.formatMoney(1299, 'SAR', 'latn'), /1,299/);
+  assert.match(L.formatMoney(1299, 'SAR', 'arab'), /١٬٢٩٩/);
+  const hist = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => ({ t: Date.now() - (40 - d * 4) * DAY, p: d % 2 ? 280 : 320 }));
+  const en = L.analyzeDeal({ current: 300, history: hist, currency: 'SAR', digits: 'latn' });
+  assert.ok(en.reasons.some((x) => /280/.test(x.text)), JSON.stringify(en.reasons));
+  const ar = L.analyzeDeal({ current: 300, history: hist, currency: 'SAR', digits: 'arab' });
+  assert.ok(ar.reasons.some((x) => /٢٨٠/.test(x.text)), JSON.stringify(ar.reasons));
+});
