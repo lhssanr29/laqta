@@ -379,7 +379,11 @@ if (chrome.notifications) {
 chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
   // بعد التحديث: نعلّم النافذة تعرض "تحدّثت لقطة" مرة وحدة
   const version = chrome.runtime.getManifest().version;
-  if (reason === 'update' && previousVersion !== version) await chrome.storage.local.set({ justUpdated: { from: previousVersion, to: version } });
+  if (reason === 'update' && previousVersion !== version) {
+    // إذا حدّث كذا مرة بدون ما يفتح النافذة، نحتفظ بأقدم نسخة عشان نوريه كل اللي تغيّر
+    const { justUpdated: old } = await chrome.storage.local.get('justUpdated');
+    await chrome.storage.local.set({ justUpdated: { from: (old && old.from) || previousVersion, to: version } });
+  }
   chrome.alarms.create('laqta-refresh', { periodInMinutes: L.CONFIG.refreshMinutes, delayInMinutes: 5 });
   chrome.alarms.create('laqta-prune', { periodInMinutes: 24 * 60, delayInMinutes: 30 });
   await syncOptionalStoreScripts();

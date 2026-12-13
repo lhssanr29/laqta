@@ -175,7 +175,14 @@ footer {
   border:1px solid color-mix(in srgb, var(--accent) 35%, transparent); animation: pop .45s cubic-bezier(.2,.9,.3,1.3); }
 .u-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .u-head b { color:var(--upd-title, var(--accent)); }
-.updated ul { margin:6px 0 0; padding-inline-start:18px; font-size:12.5px; display:grid; gap:2px; }
+.updated ul.changes { list-style:none; margin:8px 0 0; padding:0; font-size:12.5px; display:grid; gap:5px; }
+.changes li { display:flex; gap:6px; align-items:baseline; line-height:1.5; }
+.ctag { flex:none; font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:999px; }
+.ctag.new { background:color-mix(in srgb, var(--accent) 22%, transparent); color:var(--upd-title, var(--accent)); }
+.ctag.fix { background:color-mix(in srgb, var(--warn) 20%, transparent); color:var(--warn); }
+.ctag.better { background:color-mix(in srgb, #64748b 22%, transparent); color:var(--muted, #64748b); }
+.updated .more { margin-top:6px; font-size:12px; }
+.updated .more summary { cursor:pointer; color:var(--muted); }
 .x-upd { background:none; border:0; color:var(--muted); cursor:pointer; font-size:16px; line-height:1; padding:2px 4px; }
 @keyframes pop { from { opacity:0; transform: scale(.94) translateY(-4px); } to { opacity:1; transform:none; } }
 

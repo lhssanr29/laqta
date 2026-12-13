@@ -359,10 +359,17 @@ async function renderUpdated() {
   $('#version').textContent = `الإصدار ${chrome.runtime.getManifest().version}`;
   const u = await send('update:seen');
   if (!u) return;
-  const news = (L.CONFIG.whatsNew || []).slice(0, 3);
+  const changes = L.changesSince(u.from);
+  // الجديد أول، بعدين الإصلاحات، بعدين التحسينات. نعرض 4 والباقي مطوي
+  const order = { new: 0, fix: 1, better: 2 };
+  changes.sort((x, y) => order[x.k] - order[y.k]);
+  const TAG = { new: ['جديد', 'new'], fix: ['إصلاح', 'fix'], better: ['تحسين', 'better'] };
+  const li = (c) => `<li><span class="ctag ${TAG[c.k][1]}">${TAG[c.k][0]}</span>${esc(c.t)}</li>`;
+  const top = changes.slice(0, 4), rest = changes.slice(4);
   $('#updated').innerHTML = `<div class="updated"><div class="u-head"><b>✨ تحدّثت لقطة إلى ${esc(u.to)}</b>
       <button class="x-upd" id="updClose" aria-label="إخفاء">×</button></div>
-    ${news.length ? `<ul>${news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}</div>`;
+    ${top.length ? `<ul class="changes">${top.map(li).join('')}</ul>` : ''}
+    ${rest.length ? `<details class="more"><summary>وكمان ${rest.length} ${rest.length <= 10 && rest.length > 2 ? 'تعديلات' : 'تعديل'}</summary><ul class="changes">${rest.map(li).join('')}</ul></details>` : ''}</div>`;
   $('#updClose').onclick = () => ($('#updated').innerHTML = '');
 }
 

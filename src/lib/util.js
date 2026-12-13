@@ -119,7 +119,7 @@
    * شكل الأرقام: نكتبها زي ما يكتبها المتجر نفسه.
    * 'latn' = 100 (أمازون ونون وعلي إكسبريس غالباً)، 'arab' = ١٠٠.
    */
-  L.digits = 'arab';
+  L.digits = 'latn'; // أغلب المتاجر السعودية تكتب الأسعار بأرقام إنجليزية
   /** يعرف شكل الأرقام من نص السعر في الصفحة */
   function detectDigits(str) {
     const s = String(str || '');
@@ -132,6 +132,17 @@
   /** تاريخ قصير بنفس شكل أرقام المتجر */
   function formatDate(t, opts, digits) {
     return new Date(t).toLocaleDateString(`ar-SA-u-ca-gregory-nu-${digits || L.digits || 'arab'}`, opts);
+  }
+
+  /** '0.5.2' < '0.5.10' */
+  function versionLess(a, b) {
+    const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+    return false;
+  }
+  /** التغييرات اللي صارت بعد نسخة المستخدم القديمة */
+  function changesSince(from) {
+    return ((L.CONFIG && L.CONFIG.changelog) || []).filter((c) => !from || versionLess(from, c.v));
   }
 
   function formatMoney(value, currency = 'SAR', digits) {
@@ -213,6 +224,8 @@
     median,
     formatMoney,
     formatDate,
+    changesSince,
+    versionLess,
     detectDigits,
     convertMoney,
     DAY,

@@ -135,12 +135,12 @@ test('عملة العرض: ريال ↔ دولار بالسعر الثابت، �
   assert.match(L.formatMoney(3750, 'SAR'), /\$|US/);
   const hist = mk(QUIET, [[60, 150], [45, 152], [30, 149], [15, 151], [0, 140]]);
   const r = L.analyzeDeal({ current: 140, was: 300, history: hist, store: 'noon', currency: 'SAR', now: QUIET });
-  assert.ok(r.reasons.some((x) => /٨٠\s\$/.test(x.text)), JSON.stringify(r.reasons));
+  assert.ok(r.reasons.some((x) => /(80|٨٠)\s\$/.test(x.text)), JSON.stringify(r.reasons));
   L.displayCurrency = 'SAR';
   assert.deepEqual(L.convertMoney(10, 'USD'), [37.5, 'SAR']);
   L.displayCurrency = 'auto'; // القديم = ريال
   assert.deepEqual(L.convertMoney(10, 'USD'), [37.5, 'SAR']);
-  assert.ok(L.analyzeDeal({ current: 140, was: 300, history: hist, store: 'noon', now: QUIET }).reasons.some((x) => /٣٠٠\sر\.س/.test(x.text)));
+  assert.ok(L.analyzeDeal({ current: 140, was: 300, history: hist, store: 'noon', now: QUIET }).reasons.some((x) => /(300|٣٠٠)\sر\.س/.test(x.text)));
 });
 
 test('تحت الحكم: سعر زين = كان/صار ومن متى، عادي ومبالغ فيه = تنويه', () => {
@@ -229,4 +229,13 @@ test('الأرقام بنفس شكل المتجر: 100 أو ١٠٠', () => {
   assert.ok(en.reasons.some((x) => /280/.test(x.text)), JSON.stringify(en.reasons));
   const ar = L.analyzeDeal({ current: 300, history: hist, currency: 'SAR', digits: 'arab' });
   assert.ok(ar.reasons.some((x) => /٢٨٠/.test(x.text)), JSON.stringify(ar.reasons));
+});
+
+test('سجل التغييرات: بس اللي بعد نسخة المستخدم', () => {
+  assert.ok(L.versionLess('0.5.2', '0.5.10'));
+  assert.ok(!L.versionLess('0.5.9', '0.5.9'));
+  const ch = L.changesSince('0.5.7');
+  assert.ok(ch.length > 0 && ch.every((c) => L.versionLess('0.5.7', c.v)));
+  assert.ok(ch.some((c) => c.v === L.CONFIG.version), 'آخر نسخة لازم يكون لها سطر في السجل');
+  assert.ok(L.CONFIG.changelog.every((c) => ['new', 'fix', 'better'].includes(c.k) && c.t.length <= 90));
 });
