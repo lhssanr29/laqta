@@ -205,6 +205,7 @@
     return `<p class="note">${esc(x.note)}</p>`;
   }
 
+  let pillShown = false;
   function render() {
     if (!state.product) return;
     if (!shouldShow()) return unmount();
@@ -225,9 +226,18 @@
     const pillColor = nh ? nh.color : early ? '#0a7d45' : v.color;
 
     if (!state.open) {
+      const pillEmoji = nh ? (nh.title.match(/^\S+/) || [''])[0] : early ? '💰' : v.emoji;
+      // الحركة مرة وحدة بس أول ما يطلع الحكم، عشان ينتبه له وما يزعج بعدها.
+      // على .root لأنه ما يتبدّل مع كل رسم، فالحركة ما تنقطع
+      root.style.setProperty('--v', pillColor);
+      if (r && !pillShown) {
+        pillShown = true;
+        root.classList.add('fresh');
+        setTimeout(() => root.classList.remove('fresh'), 3500);
+      }
       root.innerHTML = `<div class="pill-wrap">
         <button class="pill" data-act="open" aria-label="افتح لقطة: ${esc(v.text)}">
-          <span class="dot" style="background:${pillColor}"></span><span class="logo">لقطة</span><span>${esc(pillText)}</span></button>
+          <span class="logo">لقطة</span><span class="sep"></span><span class="pv">${pillEmoji ? `${pillEmoji} ` : ''}${esc(pillText)}</span></button>
         <button class="pill-x" data-act="dismiss" aria-label="إخفاء في هذه الصفحة" title="إخفاء في هذه الصفحة">×</button></div>`;
       return;
     }
@@ -415,6 +425,7 @@
     } else if (act === 'retry') {
       state.compare = null;
       extrasFor = null;
+      pillShown = false;
       render();
       loadExtras();
     } else if (act === 'countdown') {
