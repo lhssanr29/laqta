@@ -9,12 +9,11 @@
   // تنسيق الأرقام داخل النصوص: بدون كسور للأسعار الكبيرة
   // إذا المستخدم اختار عملة غير عملة المتجر، نحوّل ونكتب الرمز عشان ما يلتبس
   let CUR = 'SAR';
-  const n = (v) => {
-    if (v == null) return '—';
-    const [x, c] = L.convertMoney ? L.convertMoney(v, CUR) : [v, CUR];
-    const s = x >= 100 ? String(Math.round(x)) : String(Math.round(x * 100) / 100);
-    return c === CUR ? s : c === 'USD' ? `$${s}` : `${s} ر.س`;
-  };
+  // الأرقام داخل الأسباب بنفس شكل باقي اللوحة (أرقام عربية + العملة)
+  const n = (v) => (v == null ? '—' : L.formatMoney(v, CUR));
+  // نلصق الرقم بالكلمة اللي قبله عشان ما ينزل لحاله في سطر جديد
+  // و"ر.س." قبل نقطة أو فاصلة نشيل نقطتها عشان ما تطلع "ر.س.."
+  const glue = (t) => t.replace(/ (?=[\u200f\u200e]?[\u0660-\u0669$])/g, '\u00a0').replace(/ر\.س\.(\u200f?)(?=[.،])/g, 'ر.س$1');
 
   /**
    * إحصائيات السعر خلال نافذة زمنية.
@@ -161,6 +160,7 @@
       if (i > 0 && i < pts.length && pts[i - 1].p > current * 1.02) drop = { from: pts[i - 1].p, to: current, since: pts[i].t };
     }
     const facts = stats ? { median: stats.median, min: stats.min, max: stats.max, claimedPct, realPct, drop, was } : { claimedPct, realPct, drop, was };
+    for (const r of reasons) r.text = glue(r.text);
     return { verdict, score, claimedPct, stats, reasons, facts };
   }
 

@@ -135,12 +135,12 @@ test('عملة العرض: ريال ↔ دولار بالسعر الثابت، �
   assert.match(L.formatMoney(3750, 'SAR'), /\$|US/);
   const hist = mk(QUIET, [[60, 150], [45, 152], [30, 149], [15, 151], [0, 140]]);
   const r = L.analyzeDeal({ current: 140, was: 300, history: hist, store: 'noon', currency: 'SAR', now: QUIET });
-  assert.ok(r.reasons.some((x) => x.text.includes('$80')), JSON.stringify(r.reasons));
+  assert.ok(r.reasons.some((x) => /٨٠\s\$/.test(x.text)), JSON.stringify(r.reasons));
   L.displayCurrency = 'SAR';
   assert.deepEqual(L.convertMoney(10, 'USD'), [37.5, 'SAR']);
   L.displayCurrency = 'auto'; // القديم = ريال
   assert.deepEqual(L.convertMoney(10, 'USD'), [37.5, 'SAR']);
-  assert.ok(L.analyzeDeal({ current: 140, was: 300, history: hist, store: 'noon', now: QUIET }).reasons.some((x) => x.text.includes('(300)')));
+  assert.ok(L.analyzeDeal({ current: 140, was: 300, history: hist, store: 'noon', now: QUIET }).reasons.some((x) => /٣٠٠\sر\.س/.test(x.text)));
 });
 
 test('تحت الحكم: سعر زين = كان/صار ومن متى، عادي ومبالغ فيه = تنويه', () => {
