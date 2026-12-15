@@ -182,30 +182,60 @@ async function blockStore(storeId, why) {
   console.warn(`[laqta] ${storeId} طلب تحقق/حظر (${why}). نوقف الطلبات له ${BLOCK_HOURS} ساعة.`);
 }
 
-async function fetchAndParse(url, mode, storeId) {
-  if (storeId && (await storeBlockedUntil(storeId))) throw new Error('store-paused');
+/**
+ * تشخيص المقارنة: نسجّل ليش فشل كل متجر (بدون أي بيانات شخصية)، عشان المستخدم يرسل التقرير
+ * ونعرف وش نصلّح بدل ما نخمّن. diag: كائن نعبّيه بالمعلومات.
+ */
+const diagErr = (msg, diag) => Object.assign(new Error(msg), { diag });
+async function fetchAndParse(url, mode, storeId, diag = {}) {
+  const until = storeId && (await storeBlockedUntil(storeId));
+  if (until) {
+    diag.why = 'paused';
+    diag.untilH = Math.round((until - Date.now()) / 3600e3 * 10) / 10;
+    throw diagErr('store-paused', diag);
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
+  const t0 = Date.now();
   try {
     const res = await fetch(url, {
       credentials: 'omit', // لا نرسل حساباتك أو الكوكيز للمتاجر
       signal: ctrl.signal,
       headers: { 'Accept-Language': 'ar-SA,ar;q=0.9,en;q=0.8' },
     });
+    diag.status = res.status;
+    diag.redirected = res.redirected ? new URL(res.url).pathname.slice(0, 40) : undefined;
     if (res.status === 429 || res.status === 503) {
+      diag.why = 'blocked';
       if (storeId) await blockStore(storeId, `HTTP ${res.status}`);
-      throw new Error('store-paused');
+      throw diagErr('store-paused', diag);
     }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      diag.why = 'http';
+      throw diagErr(`HTTP ${res.status}`, diag);
+    }
     const html = await res.text();
+    diag.kb = Math.round(html.length / 1024);
+    diag.title = ((html.match(/<title[^>]*>([^<]{0,80})/i) || [])[1] || '').trim();
+    // تلميحات: هل الصفحة تُرسم بجافاسكربت (فاضية من النتائج)؟
+    diag.hints = ['__NEXT_DATA__', '__NUXT__', 'ng-version', 'application/ld+json', 'window.__INITIAL_STATE__', 'data-component-type="s-search-result"']
+      .filter((h) => html.includes(h)).join(',');
     // صفحة تحقق بشري: صغيرة وفيها كلمات التحقق (صفحات المنتجات الحقيقية كبيرة)
     if (storeId && html.length < 60000 && CAPTCHA_RE.test(html)) {
+      diag.why = 'captcha';
       await blockStore(storeId, 'captcha');
-      throw new Error('store-paused');
+      throw diagErr('store-paused', diag);
     }
     await ensureOffscreen();
-    return await chrome.runtime.sendMessage({ target: 'offscreen', type: 'parse', html, url, mode, store: storeId });
+    const out = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'parse', html, url, mode, store: storeId });
+    diag.found = Array.isArray(out) ? out.length : out ? 1 : 0;
+    return out;
+  } catch (e) {
+    if (!diag.why) diag.why = e.name === 'AbortError' ? 'timeout' : e.message === 'Failed to fetch' ? 'network' : 'error';
+    if (!e.diag) e.diag = diag;
+    throw e;
   } finally {
+    diag.ms = Date.now() - t0;
     clearTimeout(timer);
   }
 }
@@ -239,11 +269,18 @@ async function compare(product) {
 
   const query = L.searchQueryFromTitle(product.title);
   const others = (await enabledStores()).filter((s) => s.id !== product.store);
+  const diags = [];
   const settled = await Promise.allSettled(
     others.map(async (s) => {
-      const raw = (await fetchAndParse(s.searchUrl(query), 'search', s.id)) || [];
+      const diag = { store: s.id };
+      diags.push(diag);
+      const raw = (await fetchAndParse(s.searchUrl(query), 'search', s.id, diag)) || [];
       // صفحة بدون أي نتائج غالباً = المتجر حجب الطلب أو غيّر تصميمه، مو "ما فيه أرخص"
-      if (!raw.length) throw new Error('no-results');
+      if (!raw.length) {
+        diag.why = 'no-results';
+        throw diagErr('no-results', diag);
+      }
+      diag.why = 'ok';
       return raw
         .map((r) => {
           const same = L.sameProduct(product.title, r.title);
@@ -266,9 +303,22 @@ async function compare(product) {
     // المتاجر اللي ما قدرنا نقرأها هالمرة (نقولها بصراحة)
     failed: others.filter((_, i) => settled[i].status === 'rejected').map((s) => s.name),
   };
+  await logCompare(product.store, diags, query);
   // ما نخزّن الفشل: المحاولة الجاية تجرب من جديد
   if (data.searched.length) await chrome.storage.local.set({ [cacheKey]: { t: Date.now(), data } });
   return decorate(data, settings);
+}
+
+/** آخر 15 مقارنة: لكل متجر وش صار (بدون أسماء منتجات أو روابط) */
+async function logCompare(from, diags, query) {
+  // نشيل كلمات البحث (اسم المنتج) من عنوان الصفحة، ونخلي اسم الصفحة بس
+  const q = String(query || '').toLowerCase();
+  for (const d of diags) {
+    if (d.title) d.title = d.title.split(/\s+/).filter((w) => w.length < 2 || !q.includes(w.toLowerCase())).join(' ').slice(0, 40);
+  }
+  const { cmpLog } = await chrome.storage.local.get('cmpLog');
+  const log = [{ t: Date.now(), from, stores: diags }, ...(cmpLog || [])].slice(0, 15);
+  await chrome.storage.local.set({ cmpLog: log });
 }
 
 /** نضيف معلومة "رابط عمولة" لكل نتيجة حتى نعرضها للمستخدم بشفافية. */
@@ -488,6 +538,24 @@ const handlers = {
     const cur = (await chrome.storage.session.get(k))[k];
     if (cur) await chrome.storage.session.set({ [k]: { ...cur, best: best || null, searched: (searched || []).slice(0, 6) } }).catch(() => {});
     return true;
+  },
+  /** تقرير قصير يرسله المستخدم لنا لما المقارنة ما تشتغل (ما فيه منتجات ولا روابط) */
+  async 'diag:report'() {
+    const { cmpLog, blocks } = await chrome.storage.local.get(['cmpLog', 'blocks']);
+    const chrome_v = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
+    const lines = [`لقطة ${chrome.runtime.getManifest().version} · Chrome ${chrome_v}`];
+    const now = Date.now();
+    for (const [k, v] of Object.entries(blocks || {})) if (v > now) lines.push(`موقوف: ${k} (${Math.round((v - now) / 360e4) / 10} ساعة)`);
+    for (const e of cmpLog || []) {
+      const ago = Math.round((now - e.t) / 60e3);
+      lines.push(`— من ${e.from} قبل ${ago} د`);
+      for (const d of e.stores) {
+        const bits = [d.why, d.status && `HTTP ${d.status}`, d.kb != null && `${d.kb}KB`, d.found != null && `found ${d.found}`, d.ms != null && `${d.ms}ms`, d.untilH && `${d.untilH}h`, d.redirected && `→${d.redirected}`, d.hints && `[${d.hints}]`, d.title && `"${d.title}"`].filter(Boolean);
+        lines.push(`  ${d.store}: ${bits.join(' · ')}`);
+      }
+    }
+    if (!(cmpLog || []).length) lines.push('ما فيه مقارنات مسجّلة للحين. افتح كم منتج وجرّب مرة ثانية.');
+    return lines.join('\n');
   },
   async 'update:seen'() {
     const { justUpdated } = await chrome.storage.local.get('justUpdated');

@@ -283,6 +283,15 @@ async function renderSettings() {
     notify.checked = ok;
     await saveSettings({ notifyEnabled: ok });
   };
+  $('#diag').onclick = async () => {
+    const text = await send('diag:report');
+    try {
+      await navigator.clipboard.writeText(text);
+      alert('نسخنا تقرير المقارنة ✓\nالصقه وأرسله لنا. ما فيه أسماء منتجات ولا روابط، بس وش صار مع كل متجر.');
+    } catch (_) {
+      prompt('انسخ التقرير من هنا:', text);
+    }
+  };
   $('#export').onclick = async () => {
     const data = await send('data:export');
     const a = document.createElement('a');
